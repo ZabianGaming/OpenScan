@@ -10,6 +10,7 @@ namespace NAPS2.EtoForms.Layout;
 public class LayoutSidePanel : LayoutContainer
 {
     private readonly LayoutElement _panel;
+    private readonly LayoutElement _main;
     private readonly bool _isRight;
     private readonly LayoutOverlay _overlay;
     private readonly int _spacing = EtoPlatform.Current.IsWinForms ? 3 : 2;
@@ -31,6 +32,7 @@ public class LayoutSidePanel : LayoutContainer
     public LayoutSidePanel(LayoutElement left, LayoutElement right, bool isRight) : base([left, right])
     {
         _panel = isRight ? right : left;
+        _main = isRight ? left : right;
         _isRight = isRight;
         Splitter = new Splitter
         {
@@ -51,9 +53,21 @@ public class LayoutSidePanel : LayoutContainer
     {
         _invalidate = context.Invalidate;
         bool panelVisible = _panel.IsVisible && _panel is not SkipLayoutElement;
+        int total = (int) bounds.Width;
+        Splitter.Visible = _main.IsVisible;
+        if (!_main.IsVisible)
+        {
+            _wasPanelVisible = false;
+            if (_panel.Width != total)
+            {
+                _panel.Width = total;
+                context.Invalidate();
+            }
+            _overlay.DoLayout(context, bounds);
+            return;
+        }
         int minPanel = _minPanelWidth ?? (panelVisible ? MeasureWidth(context, bounds, _panel) : 0);
         int minMain = _minMainWidth ?? 0;
-        int total = (int) bounds.Width;
 
         if (!_isInitialized)
         {

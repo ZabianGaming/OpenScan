@@ -5,16 +5,17 @@ namespace NAPS2.Scan;
 
 public class ScanOperation : OperationBase
 {
-    private int _pageNumber = 1;
+    private readonly bool _flatbed;
 
     public ScanOperation(ScanOptions options)
     {
+        _flatbed = options.PaperSource == PaperSource.Flatbed;
         ProgressTitle = options.Device!.Name;
         Status = new OperationStatus
         {
-            StatusText = options.PaperSource == PaperSource.Flatbed
+            StatusText = _flatbed
                 ? UiStrings.AcquiringData
-                : string.Format(UiStrings.ScanProgressPage, _pageNumber),
+                : string.Format(UiStrings.ScanProgressPage, 1),
             MaxProgress = 1000,
             ProgressType = OperationProgressType.BarOnly,
             IndeterminateProgress = ProgressEstimator.SupportsDriver(options.Driver) && !ProgressEstimator.HasTimingInfo(options)
@@ -38,8 +39,8 @@ public class ScanOperation : OperationBase
 
     public void NextPage(int newPageNumber)
     {
-        _pageNumber = newPageNumber;
-        Status.StatusText = string.Format(UiStrings.ScanProgressPage, _pageNumber);
+        if (_flatbed) return;
+        Status.StatusText = string.Format(UiStrings.ScanProgressPage, newPageNumber);
         InvokeStatusChanged();
     }
 

@@ -149,18 +149,28 @@ public class DesktopScanController : IDesktopScanController
         }
     }
 
-    public Task ScanOnce(ScanProfile profile) => DoScan(profile, noAutoSave: true);
+    public Task ScanOnce(ScanProfile profile) =>
+        DoScan(profile, noAutoSave: true, singlePage: profile.PaperSource == ScanSource.Glass);
 
-    private async Task DoScan(ScanProfile profile, bool noAutoSave = false)
+    private async Task DoScan(ScanProfile profile, bool noAutoSave = false, bool singlePage = false)
     {
         var scanParams = DefaultScanParams();
         scanParams.NoAutoSave |= noAutoSave;
         var images =
             _scanPerformer.PerformScan(profile, scanParams, _desktopFormProvider.DesktopForm.NativeHandle);
         var imageCallback = _desktopImagesController.ReceiveScannedImage();
+        bool receivedPage = false;
         await foreach (var image in images)
         {
-            imageCallback(image);
+            if (singlePage && receivedPage)
+            {
+                image.Dispose();
+            }
+            else
+            {
+                imageCallback(image);
+                receivedPage = true;
+            }
         }
         _desktopFormProvider.DesktopForm.BringToFront();
     }

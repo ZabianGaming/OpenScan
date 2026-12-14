@@ -35,6 +35,7 @@ internal partial class ScanSettingsPane : UserControl
         var defaults = owner.Config.DefaultProfileSettings();
         SetChoices(SourceChoice, defaults.PaperSource,
             new("Flatbed", ScanSource.Glass), new("Feeder", ScanSource.Feeder), new("Duplex feeder", ScanSource.Duplex));
+        SourceChoice.SelectionChanged += (_, _) => UpdateScanControls();
         SetChoices(ColorChoice, defaults.BitDepth,
             new("Color", ScanBitDepth.C24Bit), new("Grayscale", ScanBitDepth.Grayscale),
             new("Black and white", ScanBitDepth.BlackWhite));
@@ -54,6 +55,7 @@ internal partial class ScanSettingsPane : UserControl
             owner.Config.User.Set(c => c.OpenScanFileExtension, ((FileFormat) FormatChoice.SelectedItem).Extension);
 
         UpdateFolderLabel();
+        UpdateScanControls();
         owner.Closed += (_, _) => _discovery?.Cancel();
     }
 
@@ -149,7 +151,8 @@ internal partial class ScanSettingsPane : UserControl
         RefreshButton.IsEnabled = idle;
         Scanner.IsEnabled = idle && Scanner.HasItems;
         ScanButton.IsEnabled = idle && Scanner.SelectedItem != null;
-        ScanButton.Content = _scanning ? "Scanning…" : "Scan";
+        ScanButton.Content = _scanning ? "Scanning…" :
+            Selected<ScanSource>(SourceChoice) == ScanSource.Glass ? "Scan page" : "Scan pages";
     }
 
     private void ScannerChanged(object sender, SelectionChangedEventArgs e) => UpdateScanControls();
@@ -191,11 +194,11 @@ internal partial class ScanSettingsPane : UserControl
         }
     }
 
-    public async Task SavePages()
+    public async Task<bool> SavePages()
     {
         if (_saving)
         {
-            return;
+            return false;
         }
         _saving = true;
         try
@@ -221,9 +224,9 @@ internal partial class ScanSettingsPane : UserControl
                 {
                     MessageDialog.Show(_owner, $"Use the {format.Extension} extension for {format.Name} files.",
                         "File type does not match", Eto.Forms.MessageBoxType.Warning);
-                    return;
+                    return false;
                 }
-                await _imageActions.SaveAllToPath(dialog.FileName);
+                return await _imageActions.SaveAllToPath(dialog.FileName);
             }
         }
         catch (Exception ex)
@@ -235,6 +238,7 @@ internal partial class ScanSettingsPane : UserControl
         {
             _saving = false;
         }
+        return false;
     }
 
     private static void SetChoices<T>(ComboBox combo, T defaultValue, params Choice<T>[] choices)

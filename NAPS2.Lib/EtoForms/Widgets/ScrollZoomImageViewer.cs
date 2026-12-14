@@ -50,6 +50,8 @@ public class ScrollZoomImageViewer
 
     public bool PanEnabled { get; set; } = true;
 
+    public bool ZoomOnMouseWheel { get; set; }
+
     public bool FitIsMinZoom { get; set; }
 
     public int ImagePadding
@@ -206,7 +208,8 @@ public class ScrollZoomImageViewer
 
     private void OnMouseWheel(object? sender, MouseEventArgs e)
     {
-        if (e.Modifiers == Keys.Control)
+        if (Image != null && e.Delta.Height != 0 &&
+            (e.Modifiers == Keys.Control || ZoomOnMouseWheel && e.Modifiers == Keys.None))
         {
             ChangeZoom(e.Delta.Height, true);
             e.Handled = true;
@@ -281,6 +284,7 @@ public class ScrollZoomImageViewer
 
     public void ChangeZoom(float step, bool anchorToMouse = false)
     {
+        if (Image == null) return;
         SetZoom(_renderFactor * (float) Math.Pow(1.2, step), anchorToMouse);
     }
 
@@ -304,8 +308,9 @@ public class ScrollZoomImageViewer
 
     public void ZoomToActual()
     {
+        if (Image == null) return;
         _fitToContainer = false;
-        RenderSize = new Size(Image!.Width, Image.Height);
+        RenderSize = new Size(Image.Width, Image.Height);
         _renderFactor = 1f;
         ZoomChanged?.Invoke(this, new ZoomChangedEventArgs(_renderFactor));
     }

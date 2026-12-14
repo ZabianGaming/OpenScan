@@ -135,23 +135,23 @@ public abstract class DesktopForm : EtoFormBase
         MinimumSize = new Size(600, 300);
 
         LayoutController.RootPadding = 0;
-        var mainContent = L.Overlay(
-            // For WinForms, we add 1px of top padding to give us room to draw a border above the listview
-            _listView.Control.Padding(top: EtoPlatform.Current.IsWinForms ? 1 : 0),
-            L.Column(
-                C.Filler(),
-                L.Row(
-                    GetControlButtons(),
-                    C.Filler(),
-                    _notificationArea.Content)
-            ).Padding(8)
-        ).Scale();
-        var rightPanel = L.RightPanel(mainContent, _previewPane.CreateView(this, false)).SizeConfig(
+        // For WinForms, we add 1px of top padding to give us room to draw a border above the listview
+        var thumbnails = _listView.Control.Padding(top: EtoPlatform.Current.IsWinForms ? 1 : 0);
+        var floatingControls = L.Column(
+            C.Filler(),
+            L.Row(GetControlButtons(), C.Filler(), _notificationArea.Content)
+        ).Padding(8);
+        LayoutController.Content = BuildSidebarLayout(BuildPageWorkspace(thumbnails, floatingControls));
+    }
+
+    protected virtual LayoutElement BuildPageWorkspace(LayoutControl thumbnails, LayoutColumn floatingControls)
+    {
+        var mainContent = L.Overlay(thumbnails, floatingControls).Scale();
+        return L.RightPanel(mainContent, _previewPane.CreateView(this, false)).SizeConfig(
             () => Config.Get(c => c.PreviewPaneWidth),
             width => Config.User.Set(c => c.PreviewPaneWidth, width),
             PreviewPane.MinWidth,
             Sidebar.MIN_CONTENT_WIDTH).MaxShownFraction(0.5);
-        LayoutController.Content = BuildSidebarLayout(rightPanel);
     }
 
     public PreviewPane PreviewPane => _previewPane;

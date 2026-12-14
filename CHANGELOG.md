@@ -1,4 +1,6 @@
 OpenScan development:
+- Open single pages in a large editor with wheel zoom, expose editing tools in the workspace toolbar, and use Save as for export.
+- Limit each flatbed scan to one page while keeping multi-page feeder scanning.
 - Added a repository-root OpenScan.exe launcher that follows the latest Windows app build.
 - Added a Windows scan workspace with scanner discovery, collapsible scan options, and built-in page editing and export.
 

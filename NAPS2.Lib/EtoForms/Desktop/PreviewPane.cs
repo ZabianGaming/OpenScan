@@ -34,6 +34,7 @@ public class PreviewPane : IDisposable
     private readonly Dictionary<Type, ToggleButton> _editToggles = new();
     private Window? _window;
     private bool _windowed;
+    private LayoutVisibility? _singlePageMode;
     private UiImage? _currentImage;
     private Bitmap? _viewBitmap;
     private int _renderVersion;
@@ -152,18 +153,24 @@ public class PreviewPane : IDisposable
     public event EventHandler? ViewInPreviewPaneRequested;
     public event EventHandler? PageChanged;
 
-    public LayoutElement CreateView(Window window, bool windowed)
+    public LayoutElement CreateView(Window window, bool windowed, LayoutVisibility? singlePageMode = null)
     {
         _window = window;
         _windowed = windowed;
+        _singlePageMode = singlePageMode;
+        if (singlePageMode != null)
+        {
+            ImageViewer.ZoomOnMouseWheel = true;
+            ImageViewer.ImagePadding = 12;
+        }
         AssignKeyboardShortcuts();
         // Gtk toolbar items need their icons before they're added to the toolbar, and those need the window scale
         window.LoadComplete += (_, _) => UpdateHeader();
+        var header = L.Column(windowed ? C.None() : _topInset, _headerPlaceholder).Spacing(0);
         return L.Row(
             windowed ? C.None() : _separator.Width(1),
             L.Column(
-                windowed ? C.None() : _topInset,
-                _headerPlaceholder,
+                singlePageMode == null ? header : header.Visible(!singlePageMode),
                 ImageViewer.Scale(),
                 L.Column(_editorPlaceholder).Padding(6).Visible(_editVis)
             ).Spacing(0).Scale()
@@ -479,7 +486,7 @@ public class PreviewPane : IDisposable
 
     public void Hide()
     {
-        if (!IsVisible) return;
+        if (!IsVisible || _singlePageMode?.IsVisible == true) return;
         EndEdit();
         _paneVis.IsVisible = false;
         SetCurrentImage(null);
@@ -687,6 +694,10 @@ public class PreviewPane : IDisposable
         EtoPlatform.Current.SetDefaultButton(_window!, null);
         UpdateActiveEditTool();
         editor.Dispose();
+        if (_singlePageMode != null)
+        {
+            ImageViewer.ImagePadding = 12;
+        }
         ImageViewer.SetImage(_viewBitmap);
         ImageViewer.ZoomToContainer();
     }

@@ -34,6 +34,8 @@ public class WpfDesktopForm : DesktopForm
     private ToolBar _mainToolBar = null!;
     private readonly ScanSettingsPane? _scanPane;
     private readonly LayoutVisibility _hasPages = new(false);
+    private readonly LayoutVisibility _hasMultiplePages = new(false);
+    private readonly LayoutVisibility _singlePageMode = new(false);
     private bool _showFullToolbar;
 
     public WpfDesktopForm(
@@ -116,48 +118,107 @@ public class WpfDesktopForm : DesktopForm
             return base.BuildSidebarLayout(mainContent);
         }
 
-        var actions = new WrapPanel { Margin = new Thickness(12, 6, 12, 6) };
-        var save = new Button { Content = "Save pages", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0) };
-        save.Click += async (_, _) => await _scanPane.SavePages();
+        var actions = new DockPanel { Margin = new Thickness(12, 6, 12, 6) };
+        var save = new Button
+        {
+            Content = "Save as", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        save.Click += async (_, _) =>
+        {
+            if (await _scanPane.SavePages() && _hasMultiplePages.IsVisible && Config.Get(c => c.EnablePreviewPane) &&
+                ImageList.Selection.FirstOrDefault() is { } page && PreviewPane.CurrentImage != page)
+            {
+                PreviewPane.Show(page);
+            }
+        };
         actions.Children.Add(save);
-        var edit = AddAction("Edit ▾");
-        edit.BindEnabled(Commands.ImageMenu);
-        var editMenu = new MenuProvider()
-            .Append(Commands.View)
-            .Separator()
-            .Append(Commands.Crop)
-            .Append(Commands.RotateLeft)
-            .Append(Commands.RotateRight)
+
+        var tools = new ToolBar { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        ToolBarTray.SetIsLocked(tools, true);
+        tools.BindEnabled(Commands.ImageMenu);
+        actions.Children.Add(tools);
+        AddTool(Commands.Crop, label: Commands.Crop.ToolBarText);
+        AddTool(Commands.RotateLeft);
+        AddTool(Commands.RotateRight);
+        AddTool(Commands.BrightCont);
+        AddTool(Commands.HueSat);
+        AddTool(Commands.DocumentCorrection);
+        AddTool(Commands.Undo);
+        AddTool(Commands.Redo);
+        AddTool(Commands.Delete);
+
+        var more = new Button { Content = "More ▾", MinHeight = 32, ToolTip = "More editing tools" };
+        AutomationProperties.SetName(more, "More editing tools");
+        tools.Items.Add(more);
+        var moreMenu = new MenuProvider()
             .Append(Commands.Deskew)
-            .Append(Commands.BrightCont)
-            .Append(Commands.HueSat)
+            .Append(Commands.Flip)
+            .Append(Commands.CustomRotate)
             .Append(Commands.BlackWhite)
             .Append(Commands.Sharpen)
-            .Append(Commands.DocumentCorrection)
             .Append(Commands.Compress)
             .Append(Commands.Split)
             .Append(Commands.Combine)
             .Append(Commands.ResetImage)
             .ToWpfContextMenu(this);
-        edit.Click += (_, _) => ShowMenu(edit, editMenu);
-        AddAction(UiStrings.Undo).BindCommand(Commands.Undo);
-        AddAction(UiStrings.Delete).BindCommand(Commands.Delete);
+        more.Click += (_, _) => ShowMenu(more, moreMenu);
+
+        AddTool(PreviewPane.ZoomWindowCommand, label: "Fit", singlePageOnly: true);
+        AddTool(PreviewPane.ZoomOutCommand, singlePageOnly: true);
+        AddTool(PreviewPane.ZoomInCommand, singlePageOnly: true);
 
         return L.Row(
             _scanPane.ToEto().Width(328),
-            L.Column(actions.ToEto().Height(46).Visible(_hasPages), mainContent).Spacing(0).Scale()
+            L.Column(actions.ToEto().Height(52).Visible(_hasPages), mainContent).Spacing(0).Scale()
         ).Spacing(0);
 
-        Button AddAction(string label)
+        void AddTool(ActionCommand command, string? label = null, bool singlePageOnly = false)
         {
+            var icon = new Image { Width = 16, Height = 16 };
+            SetIcon(icon, scale => command.GetIconImage(IconScenario.SmallToolbar, scale));
             var button = new Button
             {
-                Content = label, MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
-                Margin = new Thickness(6, 0, 0, 0)
+                Content = label != null
+                    ? new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Children =
+                        {
+                            icon,
+                            new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0) }
+                        }
+                    }
+                    : icon,
+                MinHeight = 32, MinWidth = 32, Padding = new Thickness(6, 0, 6, 0),
+                ToolTip = command.ToolBarText
             };
-            actions.Children.Add(button);
-            return button;
+            button.BindCommand(command);
+            button.IsEnabledChanged += (_, _) => icon.Opacity = button.IsEnabled ? 1 : 0.35;
+            if (singlePageOnly)
+            {
+                button.Visibility = Visibility.Collapsed;
+                _singlePageMode.IsVisibleChanged += (_, _) =>
+                    button.Visibility = _singlePageMode.IsVisible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            tools.Items.Add(button);
         }
+    }
+
+    protected override LayoutElement BuildPageWorkspace(LayoutControl thumbnails, LayoutColumn floatingControls)
+    {
+        if (_scanPane == null)
+        {
+            return base.BuildPageWorkspace(thumbnails, floatingControls);
+        }
+
+        var pages = L.Column(thumbnails.Scale()).Visible(!_singlePageMode).Scale();
+        var workspace = L.RightPanel(pages, PreviewPane.CreateView(this, false, _singlePageMode))
+            .SizeConfig(() => Config.Get(c => c.PreviewPaneWidth),
+                width => Config.User.Set(c => c.PreviewPaneWidth, width),
+                PreviewPane.MinWidth, Sidebar.MIN_CONTENT_WIDTH)
+            .MaxShownFraction(0.5);
+        return L.Overlay(workspace, floatingControls).Scale();
     }
 
     private void ShowScanTools()
@@ -183,7 +244,7 @@ public class WpfDesktopForm : DesktopForm
     }
 
     protected override LayoutElement GetControlButtons() =>
-        _scanPane == null ? base.GetControlButtons() : L.Row(GetZoomButtons()).Visible(_hasPages);
+        _scanPane == null ? base.GetControlButtons() : L.Row(GetZoomButtons()).Visible(_hasMultiplePages);
 
     protected override void UpdateTitle(ScanProfile? defaultProfile) => Title = "OpenScan";
 
@@ -200,13 +261,39 @@ public class WpfDesktopForm : DesktopForm
         else
         {
             ImageList.ImagesUpdated += WorkspaceImagesUpdated;
-            _hasPages.IsVisible = ImageList.Images.Count > 0;
+            UpdateWorkspace();
             _scanPane.ToolsButton.Focus();
         }
     }
 
     private void WorkspaceImagesUpdated(object? sender, ImageListEventArgs e) =>
-        Invoker.Current.InvokeDispatch(() => _hasPages.IsVisible = ImageList.Images.Count > 0);
+        Invoker.Current.InvokeDispatch(UpdateWorkspace);
+
+    private void UpdateWorkspace()
+    {
+        var images = ImageList.Images;
+        bool wasSinglePage = _singlePageMode.IsVisible;
+        _hasPages.IsVisible = images.Count > 0;
+        _hasMultiplePages.IsVisible = images.Count > 1;
+        _singlePageMode.IsVisible = images.Count == 1;
+
+        if (_singlePageMode.IsVisible)
+        {
+            var page = images[0];
+            if (!ImageList.Selection.Contains(page))
+            {
+                ImageList.UpdateSelection(ListSelection.Of(page));
+            }
+            if (PreviewPane.CurrentImage != page)
+            {
+                PreviewPane.Show(page);
+            }
+        }
+        else if (wasSinglePage)
+        {
+            PreviewPane.Hide();
+        }
+    }
 
     protected override void OnClosed(EventArgs e)
     {
