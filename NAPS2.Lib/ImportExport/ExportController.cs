@@ -120,7 +120,24 @@ public class ExportController : IExportController
             }
         }
 
-        if (Path.GetExtension(savePath).ToLowerInvariant() == ".pdf"
+        return await SaveToPath(uiImages, images, notify, savePath);
+    }
+
+    // The caller obtains the destination from a save dialog with overwrite confirmation.
+    public async Task<bool> SaveToPath(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath)
+    {
+        using var images = GetSnapshots(uiImages);
+        return await SaveToPath(uiImages, images, notify, savePath);
+    }
+
+    private async Task<bool> SaveToPath(ICollection<UiImage> uiImages, IList<ProcessedImage> images, ISaveNotify notify,
+        string savePath)
+    {
+        if (!images.Any())
+        {
+            return false;
+        }
+        if (string.Equals(Path.GetExtension(savePath), ".pdf", StringComparison.OrdinalIgnoreCase)
                 ? await DoSavePdf(images, notify, savePath)
                 : await DoSaveImages(images, notify, savePath))
         {

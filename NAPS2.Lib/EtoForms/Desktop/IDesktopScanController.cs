@@ -8,4 +8,5 @@ public interface IDesktopScanController
     Task ScanDefault();
     Task ScanWithNewProfile();
     Task ScanWithProfile(ScanProfile profile);
+    Task ScanOnce(ScanProfile profile);
 }

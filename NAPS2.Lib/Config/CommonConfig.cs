@@ -35,6 +35,12 @@ public class CommonConfig
     [User]
     public int LastCustomResolution { get; set; }
 
+    [User]
+    public string? OpenScanSaveFolder { get; set; }
+
+    [User]
+    public string? OpenScanFileExtension { get; set; }
+
     [App]
     public string? StartupMessageTitle { get; set; }
 

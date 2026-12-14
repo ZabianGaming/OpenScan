@@ -10,6 +10,7 @@ using NAPS2.EtoForms.Layout;
 using NAPS2.EtoForms.Notifications;
 using NAPS2.EtoForms.Widgets;
 using NAPS2.EtoForms.Wpf;
+using NAPS2.Scan;
 using Button = System.Windows.Controls.Button;
 using Command = Eto.Forms.Command;
 using ContextMenu = System.Windows.Controls.ContextMenu;
@@ -31,6 +32,9 @@ public class WpfDesktopForm : DesktopForm
     private readonly Border _profilesToolbarBorder = new() { Visibility = Visibility.Collapsed };
     private ContentControl _toolbarHolder = null!;
     private ToolBar _mainToolBar = null!;
+    private readonly ScanSettingsPane? _scanPane;
+    private readonly LayoutVisibility _hasPages = new(false);
+    private bool _showFullToolbar;
 
     public WpfDesktopForm(
         Naps2Config config,
@@ -52,12 +56,19 @@ public class WpfDesktopForm : DesktopForm
         Sidebar sidebar,
         IIconProvider iconProvider,
         EditWithController editWithController,
-        PreviewPane previewPane)
+        PreviewPane previewPane,
+        IScanPerformer scanPerformer)
         : base(config, keyboardShortcuts, notificationManager, cultureHelper, colorScheme, profileManager, imageList,
             thumbnailController, thumbnailProvider, desktopController, desktopScanController, imageListActions,
             imageListViewBehavior, desktopFormProvider, desktopSubFormController, commands, sidebar, iconProvider,
             editWithController, previewPane)
     {
+        if (!config.Get(c => c.NoUserProfiles) && !config.Get(c => c.LockUnspecifiedDevices))
+        {
+            _scanPane = new ScanSettingsPane(this, scanPerformer, desktopScanController, imageListActions);
+            _scanPane.ImportButton.BindCommand(Commands.Import);
+            _scanPane.ToolsButton.Click += (_, _) => ShowScanTools();
+        }
         this.ToNative().SizeChanged += (_, e) =>
         {
             if (_toolbarTray.Orientation == Orientation.Horizontal ? e.WidthChanged : e.HeightChanged)
@@ -85,7 +96,96 @@ public class WpfDesktopForm : DesktopForm
     private void UpdateColors()
     {
         _toolbarBorder.BorderBrush = _profilesToolbarBorder.BorderBrush = _colorScheme.SeparatorColor.ToWpfBrush();
+        _scanPane?.ApplyTheme(_colorScheme.DarkMode, _colorScheme.ForegroundColor.ToWpfBrush());
     }
+
+    protected override void BuildLayout()
+    {
+        base.BuildLayout();
+        if (_scanPane != null)
+        {
+            FormStateController.DefaultClientSize = new Eto.Drawing.Size(1080, 760);
+            MinimumSize = new Eto.Drawing.Size(690, 400);
+        }
+    }
+
+    protected override LayoutElement BuildSidebarLayout(LayoutElement mainContent)
+    {
+        if (_scanPane == null)
+        {
+            return base.BuildSidebarLayout(mainContent);
+        }
+
+        var actions = new WrapPanel { Margin = new Thickness(12, 6, 12, 6) };
+        var save = new Button { Content = "Save pages", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0) };
+        save.Click += async (_, _) => await _scanPane.SavePages();
+        actions.Children.Add(save);
+        var edit = AddAction("Edit ▾");
+        edit.BindEnabled(Commands.ImageMenu);
+        var editMenu = new MenuProvider()
+            .Append(Commands.View)
+            .Separator()
+            .Append(Commands.Crop)
+            .Append(Commands.RotateLeft)
+            .Append(Commands.RotateRight)
+            .Append(Commands.Deskew)
+            .Append(Commands.BrightCont)
+            .Append(Commands.HueSat)
+            .Append(Commands.BlackWhite)
+            .Append(Commands.Sharpen)
+            .Append(Commands.DocumentCorrection)
+            .Append(Commands.Compress)
+            .Append(Commands.Split)
+            .Append(Commands.Combine)
+            .Append(Commands.ResetImage)
+            .ToWpfContextMenu(this);
+        edit.Click += (_, _) => ShowMenu(edit, editMenu);
+        AddAction(UiStrings.Undo).BindCommand(Commands.Undo);
+        AddAction(UiStrings.Delete).BindCommand(Commands.Delete);
+
+        return L.Row(
+            _scanPane.ToEto().Width(328),
+            L.Column(actions.ToEto().Height(46).Visible(_hasPages), mainContent).Spacing(0).Scale()
+        ).Spacing(0);
+
+        Button AddAction(string label)
+        {
+            var button = new Button
+            {
+                Content = label, MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            actions.Children.Add(button);
+            return button;
+        }
+    }
+
+    private void ShowScanTools()
+    {
+        var toggleToolbar = new ActionCommand(() =>
+        {
+            _showFullToolbar = !_showFullToolbar;
+            PlaceToolbars();
+            LayoutController.Invalidate();
+        }) { MenuText = _showFullToolbar ? "Hide full toolbar" : "Show full toolbar" };
+        var menu = new MenuProvider()
+            .Append(Commands.Profiles)
+            .Append(Commands.BatchScan)
+            .Append(Commands.Ocr)
+            .Append(Commands.PdfSettings)
+            .Append(Commands.ImageSettings)
+            .Separator()
+            .Append(Commands.Settings)
+            .Append(Commands.About)
+            .Separator()
+            .Append(toggleToolbar);
+        ShowMenu(_scanPane!.ToolsButton, menu.ToWpfContextMenu(this));
+    }
+
+    protected override LayoutElement GetControlButtons() =>
+        _scanPane == null ? base.GetControlButtons() : L.Row(GetZoomButtons()).Visible(_hasPages);
+
+    protected override void UpdateTitle(ScanProfile? defaultProfile) => Title = "OpenScan";
 
     protected override void OnLoad(EventArgs e)
     {
@@ -93,7 +193,25 @@ public class WpfDesktopForm : DesktopForm
         PlaceToolbars();
         // Separator between the sidebar and the listview
         WpfListView.NativeControl.BorderThickness = new Thickness(1, 0, 0, 0);
-        WpfListView.NativeControl.Focus();
+        if (_scanPane == null)
+        {
+            WpfListView.NativeControl.Focus();
+        }
+        else
+        {
+            ImageList.ImagesUpdated += WorkspaceImagesUpdated;
+            _hasPages.IsVisible = ImageList.Images.Count > 0;
+            _scanPane.ToolsButton.Focus();
+        }
+    }
+
+    private void WorkspaceImagesUpdated(object? sender, ImageListEventArgs e) =>
+        Invoker.Current.InvokeDispatch(() => _hasPages.IsVisible = ImageList.Images.Count > 0);
+
+    protected override void OnClosed(EventArgs e)
+    {
+        ImageList.ImagesUpdated -= WorkspaceImagesUpdated;
+        base.OnClosed(e);
     }
 
     protected override void OnLoadComplete(EventArgs e)
@@ -107,6 +225,10 @@ public class WpfDesktopForm : DesktopForm
     {
         base.OnShown(e);
         this.ToNative().SizeToContent = SizeToContent.Manual;
+        if (_scanPane != null)
+        {
+            _ = _scanPane.RefreshScanners();
+        }
     }
 
     // The entire app is being forced to close (e.g. for a system restart)
@@ -142,12 +264,17 @@ public class WpfDesktopForm : DesktopForm
 
     public override void PlaceToolbars()
     {
+        bool showFullToolbar = _scanPane == null || _showFullToolbar;
+        _toolbarHolder.Visibility = showFullToolbar ? Visibility.Visible : Visibility.Collapsed;
         PlaceToolbar(_toolbarHolder, _toolbarTray, _toolbarBorder, ToolbarConfig.Get(c => c.DesktopToolStripDock));
         PlaceToolbar(_profilesToolbarBorder, _profilesToolbarTray, _profilesToolbarBorder,
             ToolbarConfig.Get(c => c.ProfilesToolStripDock));
         _profilesToolbarBorder.Visibility =
-            ToolbarConfig.Get(c => c.ShowProfilesToolbar) ? Visibility.Visible : Visibility.Collapsed;
-        _toolbarFormatter.RelayoutToolbar(_mainToolBar);
+            showFullToolbar && ToolbarConfig.Get(c => c.ShowProfilesToolbar) ? Visibility.Visible : Visibility.Collapsed;
+        if (showFullToolbar)
+        {
+            _toolbarFormatter.RelayoutToolbar(_mainToolBar);
+        }
     }
 
     private static void PlaceToolbar(UIElement dockedElement, ToolBarTray tray, Border border, DockStyle dock)
@@ -267,7 +394,7 @@ public class WpfDesktopForm : DesktopForm
     {
         if (_menus.TryGetValue(menuType, out var menu))
         {
-            ShowMenu(menu.target, menu.menu);
+            ShowMenu(_scanPane != null && !_showFullToolbar ? _scanPane.ToolsButton : menu.target, menu.menu);
         }
     }
 

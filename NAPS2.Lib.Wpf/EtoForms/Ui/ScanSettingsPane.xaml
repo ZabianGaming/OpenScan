@@ -1,0 +1,103 @@
+<UserControl x:Class="NAPS2.EtoForms.Ui.ScanSettingsPane" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style TargetType="TextBlock" x:Key="FieldLabel">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Opacity" Value="0.8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style x:Key="ScanChoice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style x:Key="PaneButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+        <Style x:Key="ScanAction" TargetType="Button" BasedOn="{StaticResource PaneButton}">
+            <Setter Property="Background" Value="#5841a3"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="2" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#684fb5"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#49358b"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource ScanPaneBackground}"
+            BorderBrush="{DynamicResource ScanPaneDivider}" BorderThickness="0,0,1,0">
+        <Grid Margin="20,16,20,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,16" LastChildFill="False">
+                <Button x:Name="ToolsButton" Content="Tools ▾" DockPanel.Dock="Left" Style="{StaticResource PaneButton}"
+                        AutomationProperties.Name="Open tools menu"/>
+                <Button x:Name="ImportButton" Content="Import" DockPanel.Dock="Right" Style="{StaticResource PaneButton}"/>
+            </DockPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,8,8">
+                    <TextBlock Text="Scan" FontSize="32" FontWeight="SemiBold" Margin="0,4,0,18"
+                               AutomationProperties.HeadingLevel="Level1"/>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock x:Name="ScannerLabel" Text="Scanner" Style="{StaticResource FieldLabel}"
+                                   VerticalAlignment="Center" Margin="0"/>
+                        <Button x:Name="RefreshButton" Content="Refresh" DockPanel.Dock="Right" Style="{StaticResource PaneButton}"
+                                AutomationProperties.Name="Refresh scanner list" Click="RefreshClicked"/>
+                    </DockPanel>
+                    <ComboBox x:Name="Scanner" Margin="0,4,0,0" DisplayMemberPath="Name" Style="{StaticResource ScanChoice}"
+                              AutomationProperties.LabeledBy="{Binding ElementName=ScannerLabel}"
+                              SelectionChanged="ScannerChanged"/>
+                    <TextBlock x:Name="ScannerStatus" TextWrapping="Wrap" Margin="0,6,0,0"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="SourceLabel" Text="Source" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                    <ComboBox x:Name="SourceChoice" Style="{StaticResource ScanChoice}" AutomationProperties.LabeledBy="{Binding ElementName=SourceLabel}"/>
+                    <TextBlock x:Name="FormatLabel" Text="File type" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                    <ComboBox x:Name="FormatChoice" Style="{StaticResource ScanChoice}" AutomationProperties.LabeledBy="{Binding ElementName=FormatLabel}"/>
+                    <ToggleButton x:Name="MoreButton" HorizontalAlignment="Left" MinHeight="34" Padding="10,4"
+                                  Margin="0,14,0,0" Checked="ToggleDetails" Unchecked="ToggleDetails"
+                                  Content="Show more"/>
+                    <StackPanel x:Name="Details" Visibility="Collapsed" Margin="0,2,0,0">
+                        <TextBlock x:Name="ColorLabel" Text="Color mode" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                        <ComboBox x:Name="ColorChoice" Style="{StaticResource ScanChoice}" AutomationProperties.LabeledBy="{Binding ElementName=ColorLabel}"/>
+                        <TextBlock x:Name="ResolutionLabel" Text="Resolution (DPI)" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                        <ComboBox x:Name="ResolutionChoice" Style="{StaticResource ScanChoice}" AutomationProperties.LabeledBy="{Binding ElementName=ResolutionLabel}"/>
+                        <TextBlock x:Name="SizeLabel" Text="Page size" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                        <ComboBox x:Name="SizeChoice" Style="{StaticResource ScanChoice}" AutomationProperties.LabeledBy="{Binding ElementName=SizeLabel}"/>
+                        <TextBlock x:Name="FolderLabel" Text="Save file to" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                        <Button x:Name="FolderButton" HorizontalContentAlignment="Left" Click="ChooseFolderClicked" Style="{StaticResource PaneButton}"
+                                AutomationProperties.LabeledBy="{Binding ElementName=FolderLabel}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <Button x:Name="ScanButton" Grid.Row="2" Margin="0,12,0,0" Style="{StaticResource ScanAction}"
+                    HorizontalAlignment="Right" MinWidth="112"
+                    Content="Scan" IsEnabled="False" Click="ScanClicked"/>
+        </Grid>
+    </Border>
+</UserControl>

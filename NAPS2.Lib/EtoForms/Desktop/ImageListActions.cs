@@ -107,6 +107,7 @@ public class ImageListActions
     public Task SaveAllAsImages() => _exportController.SaveImages(_imageList.Images, _notify);
     public Task SaveSelectedAsImages() => _exportController.SaveImages(Selection ?? _imageList.Selection, _notify);
     public Task SaveAllAsPdfOrImages() => _exportController.SavePdfOrImages(_imageList.Images, _notify);
+    public Task<bool> SaveAllToPath(string savePath) => _exportController.SaveToPath(_imageList.Images, _notify, savePath);
     public Task SaveSelectedAsPdfOrImages() =>
         _exportController.SavePdfOrImages(Selection ?? _imageList.Selection, _notify);
     public Task EmailAllAsPdf() => _exportController.EmailPdf(_imageList.Images);

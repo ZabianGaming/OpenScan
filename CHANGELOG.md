@@ -1,3 +1,6 @@
+OpenScan development:
+- Added a Windows scan workspace with scanner discovery, collapsible scan options, and built-in page editing and export.
+
 Changes in 9.0b1:
 - Windows: New WPF-based UI
   - Please give feedback in [this thread](https://github.com/cyanfish/naps2/discussions/981)
