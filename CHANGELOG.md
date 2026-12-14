@@ -1,4 +1,5 @@
 OpenScan development:
+- Filter scan settings using the selected scanner and paper source, and add Quick Save with dated filenames.
 - Default to 300 DPI, remember the selected resolution, and close exported pages after confirming a successful Save as.
 - Show “Scanning...” in the flatbed progress dialog.
 - Open single pages in a large editor with wheel zoom, expose editing tools in the workspace toolbar, and use Save as for export.

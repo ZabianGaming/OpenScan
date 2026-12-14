@@ -83,6 +83,10 @@ internal class ScriptTestScenario
         {
             setup.FakeDeviceDelay = deviceDelay.GetInt32();
         }
+        if (_root.TryGetProperty("fakeCaps", out var caps))
+        {
+            setup.FakeCaps = caps.Deserialize<ScanCaps>(JsonOptions) ?? new ScanCaps();
+        }
         if (_root.TryGetProperty("fakeScan", out var fakeScan))
         {
             if (fakeScan.TryGetProperty("images", out var images))

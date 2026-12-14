@@ -59,7 +59,7 @@ public class WpfDesktopForm : DesktopForm
         IIconProvider iconProvider,
         EditWithController editWithController,
         PreviewPane previewPane,
-        IScanPerformer scanPerformer)
+        IScanPerformer scanPerformer, DeviceCapsCache deviceCapsCache)
         : base(config, keyboardShortcuts, notificationManager, cultureHelper, colorScheme, profileManager, imageList,
             thumbnailController, thumbnailProvider, desktopController, desktopScanController, imageListActions,
             imageListViewBehavior, desktopFormProvider, desktopSubFormController, commands, sidebar, iconProvider,
@@ -67,7 +67,7 @@ public class WpfDesktopForm : DesktopForm
     {
         if (!config.Get(c => c.NoUserProfiles) && !config.Get(c => c.LockUnspecifiedDevices))
         {
-            _scanPane = new ScanSettingsPane(this, scanPerformer, desktopScanController, imageListActions);
+            _scanPane = new ScanSettingsPane(this, scanPerformer, desktopScanController, deviceCapsCache, imageListActions);
             _scanPane.ImportButton.BindCommand(Commands.Import);
             _scanPane.ToolsButton.Click += (_, _) => ShowScanTools();
         }
@@ -126,6 +126,14 @@ public class WpfDesktopForm : DesktopForm
         };
         PreviewPane.ActiveEditorChanged += (_, _) => save.IsEnabled = PreviewPane.ActiveEditorType == null;
         save.Click += async (_, _) => await _scanPane.SavePages();
+        var quickSave = new Button
+        {
+            Content = "Quick Save", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
+            Margin = new Thickness(0, 0, 6, 0), ToolTip = "Save to the scans folder with a date-based filename"
+        };
+        PreviewPane.ActiveEditorChanged += (_, _) => quickSave.IsEnabled = PreviewPane.ActiveEditorType == null;
+        quickSave.Click += async (_, _) => await _scanPane.SavePages(quickSave: true);
+        actions.Children.Add(quickSave);
         actions.Children.Add(save);
 
         var tools = new ToolBar { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };

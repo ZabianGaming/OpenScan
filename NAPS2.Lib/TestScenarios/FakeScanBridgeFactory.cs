@@ -31,7 +31,7 @@ internal class FakeScanBridgeFactory(
         }
 
         public Task<ScanCaps> GetCaps(ScanOptions options, CancellationToken cancelToken) =>
-            Task.FromResult(new ScanCaps());
+            Task.FromResult(setup.FakeCaps);
 
         public async Task Scan(ScanOptions options, CancellationToken cancelToken, IScanEvents scanEvents,
             Action<ProcessedImage, PostProcessingContext> callback)

@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using NAPS2.EtoForms.Desktop;
+using NAPS2.ImportExport;
 using NAPS2.Scan;
 
 namespace NAPS2.EtoForms.Ui;
@@ -18,35 +20,58 @@ internal partial class ScanSettingsPane : UserControl
     private readonly WpfDesktopForm _owner;
     private readonly IScanPerformer _scanPerformer;
     private readonly IDesktopScanController _scanController;
+    private readonly DeviceCapsCache _deviceCapsCache;
     private readonly ImageListActions _imageActions;
+    private readonly ScanProfile _defaults;
     private CancellationTokenSource? _discovery;
+    private ScanCaps? _caps;
+    private int _capsRequest;
+    private bool _loadingCaps;
+    private bool _updatingChoices;
+    private ScanSource _preferredSource;
+    private ScanBitDepth _preferredColor;
+    private ScanPageSize _preferredSize;
+    private PageDimensions? _fullScanArea;
     private bool _scanning;
     private bool _saving;
 
     public ScanSettingsPane(WpfDesktopForm owner, IScanPerformer scanPerformer, IDesktopScanController scanController,
-        ImageListActions imageActions)
+        DeviceCapsCache deviceCapsCache, ImageListActions imageActions)
     {
         _owner = owner;
         _scanPerformer = scanPerformer;
         _scanController = scanController;
+        _deviceCapsCache = deviceCapsCache;
         _imageActions = imageActions;
+        _defaults = owner.Config.DefaultProfileSettings();
+        _preferredSource = _defaults.PaperSource;
+        _preferredColor = _defaults.BitDepth;
+        _preferredSize = _defaults.PageSize;
         InitializeComponent();
 
-        var defaults = owner.Config.DefaultProfileSettings();
-        SetChoices(SourceChoice, defaults.PaperSource,
-            new("Flatbed", ScanSource.Glass), new("Feeder", ScanSource.Feeder), new("Duplex feeder", ScanSource.Duplex));
-        SourceChoice.SelectionChanged += (_, _) => UpdateScanControls();
-        SetChoices(ColorChoice, defaults.BitDepth,
-            new("Color", ScanBitDepth.C24Bit), new("Grayscale", ScanBitDepth.Grayscale),
-            new("Black and white", ScanBitDepth.BlackWhite));
-        SetChoices(ResolutionChoice, owner.Config.Get(c => c.OpenScanResolutionDpi),
-            [.. Enum.GetValues<ScanDpi>().Select(value => value.ToIntDpi())
-                .Select(dpi => new Choice<int>(dpi == 300 ? "300 (Default)" : $"{dpi}", dpi))]);
+        UpdateSources();
+        SourceChoice.SelectionChanged += (_, _) =>
+        {
+            if (_updatingChoices || SourceChoice.SelectedItem is not Choice<ScanSource> choice) return;
+            _preferredSource = choice.Value;
+            UpdateSourceChoices();
+            UpdateScanControls();
+        };
+        ColorChoice.SelectionChanged += (_, _) =>
+        {
+            if (!_updatingChoices && ColorChoice.SelectedItem is Choice<ScanBitDepth> choice)
+                _preferredColor = choice.Value;
+        };
+        SizeChoice.SelectionChanged += (_, _) =>
+        {
+            if (!_updatingChoices && SizeChoice.SelectedItem is Choice<ScanPageSize> choice)
+                _preferredSize = choice.Value;
+        };
         ResolutionChoice.SelectionChanged += (_, _) =>
-            owner.Config.User.Set(c => c.OpenScanResolutionDpi, Selected<int>(ResolutionChoice));
-        SetChoices(SizeChoice, defaults.PageSize,
-            [.. Enum.GetValues<ScanPageSize>().Where(size => size.PageDimensions() != null || size == defaults.PageSize)
-                .Select(size => new Choice<ScanPageSize>(size.Description(), size))]);
+        {
+            if (!_updatingChoices && ResolutionChoice.SelectedItem is Choice<int> choice)
+                owner.Config.User.Set(c => c.OpenScanResolutionDpi, choice.Value);
+        };
 
         FormatChoice.ItemsSource = Formats;
         FormatChoice.DisplayMemberPath = nameof(FileFormat.Name);
@@ -57,7 +82,11 @@ internal partial class ScanSettingsPane : UserControl
 
         UpdateFolderLabel();
         UpdateScanControls();
-        owner.Closed += (_, _) => _discovery?.Cancel();
+        owner.Closed += (_, _) =>
+        {
+            _discovery?.Cancel();
+            _capsRequest++;
+        };
     }
 
     public void ApplyTheme(bool dark, Brush foreground)
@@ -79,6 +108,8 @@ internal partial class ScanSettingsPane : UserControl
         var selected = (ScanDevice?) Scanner.SelectedItem;
         using var discovery = new CancellationTokenSource();
         _discovery = discovery;
+        _capsRequest++;
+        _loadingCaps = false;
         ScannerStatus.Text = "Looking for Windows scanners…";
         ScannerStatus.Visibility = Visibility.Visible;
         UpdateScanControls();
@@ -106,17 +137,131 @@ internal partial class ScanSettingsPane : UserControl
         {
             Log.ErrorException("Error discovering Windows scanners", ex);
             ScannerStatus.Text = "Scanner discovery failed. Select Refresh to try again.";
+            return;
         }
         finally
         {
             _discovery = null;
             UpdateScanControls();
         }
+        if (!discovery.IsCancellationRequested && Scanner.SelectedItem is ScanDevice selectedDevice)
+        {
+            await LoadCapabilities(selectedDevice);
+        }
+    }
+
+    private async Task LoadCapabilities(ScanDevice device)
+    {
+        int request = ++_capsRequest;
+        _loadingCaps = true;
+        ScannerStatus.Text = "Checking scanner settings…";
+        ScannerStatus.Visibility = Visibility.Visible;
+        UpdateScanControls();
+        var caps = await _deviceCapsCache.QueryCaps(CreateProfile(device));
+        if (request != _capsRequest) return;
+
+        _caps = caps;
+        UpdateSources();
+        _loadingCaps = false;
+        ScannerStatus.Visibility = Visibility.Collapsed;
+        UpdateScanControls();
+    }
+
+    private ScanProfile CreateProfile(ScanDevice device)
+    {
+        var profile = _defaults.Clone();
+        profile.DriverName = device.Driver.ToString().ToLowerInvariant();
+        profile.Device = ScanProfileDevice.FromScanDevice(device);
+        profile.UseNativeUI = false;
+        return profile;
+    }
+
+    private void UpdateSources()
+    {
+        var caps = _caps?.PaperSourceCaps;
+        Choice<ScanSource>[] choices =
+        [
+            new("Flatbed", ScanSource.Glass),
+            new("Feeder", ScanSource.Feeder),
+            new("Duplex feeder", ScanSource.Duplex)
+        ];
+        var supported = choices.Where(choice => choice.Value switch
+        {
+            ScanSource.Glass => caps?.SupportsFlatbed != false,
+            ScanSource.Feeder => caps?.SupportsFeeder != false,
+            _ => caps?.SupportsDuplex != false
+        }).ToArray();
+        _updatingChoices = true;
+        SetChoices(SourceChoice, _preferredSource, supported.Length > 0 ? supported : choices);
+        UpdateSourceChoices();
+    }
+
+    private void UpdateSourceChoices()
+    {
+        _updatingChoices = true;
+        try
+        {
+            var caps = Selected<ScanSource>(SourceChoice) switch
+            {
+                ScanSource.Glass => _caps?.FlatbedCaps,
+                ScanSource.Feeder => _caps?.FeederCaps,
+                _ => _caps?.DuplexCaps
+            };
+            var depth = caps?.BitDepthCaps;
+            Choice<ScanBitDepth>[] colors =
+            [
+                new("Color", ScanBitDepth.C24Bit),
+                new("Grayscale", ScanBitDepth.Grayscale),
+                new("Black and white", ScanBitDepth.BlackWhite)
+            ];
+            var supportedColors = colors.Where(choice => choice.Value switch
+            {
+                ScanBitDepth.C24Bit => depth?.SupportsColor != false,
+                ScanBitDepth.Grayscale => depth?.SupportsGrayscale != false,
+                _ => depth?.SupportsBlackAndWhite != false
+            }).ToArray();
+            SetChoices(ColorChoice, _preferredColor, supportedColors.Length > 0 ? supportedColors : colors);
+
+            int preferredDpi = _owner.Config.Get(c => c.OpenScanResolutionDpi);
+            var dpiCaps = caps?.DpiCaps;
+            var resolutions = (dpiCaps?.CommonValues?.Where(dpi => dpi > 0) ?? []).ToList();
+            if (resolutions.Count == 0)
+            {
+                resolutions.AddRange(Enum.GetValues<ScanDpi>().Select(value => value.ToIntDpi()));
+            }
+            else if (dpiCaps?.Values?.Contains(preferredDpi) == true)
+            {
+                resolutions.Add(preferredDpi);
+            }
+            int bestDpi = resolutions.MinBy(dpi => Math.Abs((long) dpi - preferredDpi));
+            SetChoices(ResolutionChoice, bestDpi,
+                [.. resolutions.Distinct().Order().Select(dpi => new Choice<int>(dpi == 300 ? "300 (Default)" : $"{dpi}", dpi))]);
+
+            var pageCaps = caps?.PageSizeCaps;
+            var sizes = Enum.GetValues<ScanPageSize>().Where(size =>
+            {
+                var dimensions = size == ScanPageSize.Custom && _defaults.PageSize == size
+                    ? _defaults.CustomPageSize : size.PageDimensions();
+                return dimensions != null && pageCaps?.Fits(dimensions.ToPageSize()) != false;
+            }).Select(size => new Choice<ScanPageSize>(size.Description(), size)).ToArray();
+            _fullScanArea = sizes.Length == 0 && pageCaps?.ScanArea is { } area
+                ? new PageDimensions
+                {
+                    Width = area.WidthInInches, Height = area.HeightInInches, Unit = LocalizedPageSizeUnit.Inch
+                }
+                : null;
+            SetChoices(SizeChoice, _preferredSize,
+                sizes.Length > 0 ? sizes : [new("Full scan area", ScanPageSize.Custom)]);
+        }
+        finally
+        {
+            _updatingChoices = false;
+        }
     }
 
     private async void ScanClicked(object sender, RoutedEventArgs e)
     {
-        if (_scanning || Scanner.SelectedItem is not ScanDevice device)
+        if (!ScanButton.IsEnabled || Scanner.SelectedItem is not ScanDevice device)
         {
             return;
         }
@@ -124,14 +269,12 @@ internal partial class ScanSettingsPane : UserControl
         UpdateScanControls();
         try
         {
-            var profile = _owner.Config.DefaultProfileSettings().Clone();
-            profile.DriverName = device.Driver.ToString().ToLowerInvariant();
-            profile.Device = ScanProfileDevice.FromScanDevice(device);
-            profile.UseNativeUI = false;
+            var profile = CreateProfile(device);
             profile.PaperSource = Selected<ScanSource>(SourceChoice);
             profile.BitDepth = Selected<ScanBitDepth>(ColorChoice);
             profile.Resolution.Dpi = Selected<int>(ResolutionChoice);
             profile.PageSize = Selected<ScanPageSize>(SizeChoice);
+            profile.CustomPageSize = _fullScanArea ?? profile.CustomPageSize;
             await _scanController.ScanOnce(profile);
         }
         catch (Exception ex)
@@ -151,12 +294,21 @@ internal partial class ScanSettingsPane : UserControl
         bool idle = !_scanning && _discovery == null;
         RefreshButton.IsEnabled = idle;
         Scanner.IsEnabled = idle && Scanner.HasItems;
-        ScanButton.IsEnabled = idle && Scanner.SelectedItem != null;
+        SourceChoice.IsEnabled = ColorChoice.IsEnabled = ResolutionChoice.IsEnabled = SizeChoice.IsEnabled =
+            idle && !_loadingCaps;
+        ScanButton.IsEnabled = idle && !_loadingCaps && Scanner.SelectedItem != null;
         ScanButton.Content = _scanning ? "Scanning…" :
             Selected<ScanSource>(SourceChoice) == ScanSource.Glass ? "Scan page" : "Scan pages";
     }
 
-    private void ScannerChanged(object sender, SelectionChangedEventArgs e) => UpdateScanControls();
+    private async void ScannerChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateScanControls();
+        if (_discovery == null && Scanner.SelectedItem is ScanDevice device)
+        {
+            await LoadCapabilities(device);
+        }
+    }
 
     private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshScanners();
 
@@ -195,7 +347,7 @@ internal partial class ScanSettingsPane : UserControl
         }
     }
 
-    public async Task SavePages()
+    public async Task SavePages(bool quickSave = false)
     {
         if (_saving)
         {
@@ -206,6 +358,14 @@ internal partial class ScanSettingsPane : UserControl
         {
             var format = (FileFormat) FormatChoice.SelectedItem;
             string folder = SaveFolder;
+            if (quickSave)
+            {
+                Directory.CreateDirectory(folder);
+                var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+                await _imageActions.SaveAndCloseAll(Path.Combine(folder, $"Scan_{timestamp}{format.Extension}"),
+                    OverwriteMode.Never);
+                return;
+            }
             if (Directory.Exists(folder) || _owner.Config.Get(c => c.OpenScanSaveFolder) == null)
             {
                 Directory.CreateDirectory(folder);

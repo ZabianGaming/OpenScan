@@ -38,6 +38,8 @@ public class TestScenarioSetup
 
     public int FakeDeviceDelay { get; set; }
 
+    public ScanCaps FakeCaps { get; set; } = new();
+
     /// <summary>
     /// The pages returned by each fake scan, as image file paths (null for a blank page).
     /// </summary>

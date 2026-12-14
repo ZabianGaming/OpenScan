@@ -123,8 +123,8 @@ public class ExportController : IExportController
         return await SaveToPath(uiImages, images, notify, savePath);
     }
 
-    // The caller obtains the destination from a save dialog with overwrite confirmation.
-    public async Task<bool> SaveAndClose(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath)
+    public async Task<bool> SaveAndClose(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath,
+        OverwriteMode overwriteMode = OverwriteMode.Confirmed)
     {
         Dictionary<UiImage, ProcessedImage> versions;
         DisposableList<ProcessedImage> snapshots;
@@ -135,7 +135,7 @@ public class ExportController : IExportController
             snapshots = GetSnapshots(pages);
         }
         using var images = snapshots;
-        if (!await SaveToPath(uiImages, images, notify, savePath, applyDeletePreference: false))
+        if (!await SaveToPath(uiImages, images, notify, savePath, applyDeletePreference: false, overwriteMode))
         {
             return false;
         }
@@ -154,15 +154,15 @@ public class ExportController : IExportController
     }
 
     private async Task<bool> SaveToPath(ICollection<UiImage> uiImages, IList<ProcessedImage> images, ISaveNotify notify,
-        string savePath, bool applyDeletePreference = true)
+        string savePath, bool applyDeletePreference = true, OverwriteMode overwriteMode = OverwriteMode.Confirmed)
     {
         if (!images.Any())
         {
             return false;
         }
         if (string.Equals(Path.GetExtension(savePath), ".pdf", StringComparison.OrdinalIgnoreCase)
-                ? await DoSavePdf(images, notify, savePath)
-                : await DoSaveImages(images, notify, savePath))
+                ? await DoSavePdf(images, notify, savePath, overwriteMode)
+                : await DoSaveImages(images, notify, savePath, overwriteMode))
         {
             if (applyDeletePreference)
             {
@@ -214,7 +214,8 @@ public class ExportController : IExportController
         return false;
     }
 
-    private async Task<bool> DoSavePdf(IList<ProcessedImage> images, ISaveNotify notify, string savePath)
+    private async Task<bool> DoSavePdf(IList<ProcessedImage> images, ISaveNotify notify, string savePath,
+        OverwriteMode overwriteMode = OverwriteMode.Confirmed)
     {
         if (!_writeAccessManager.EnsureWriteAccess(savePath, out var accessPath,
                 images.Count > 1 && _config.Get(c => c.PdfSettings.SinglePagePdfs)
@@ -224,9 +225,8 @@ public class ExportController : IExportController
             return false;
         }
         var state = _imageList.CurrentState;
-        // The save dialog already confirms overwriting
         var (success, firstFileSaved) = await RunSavePdfOperation(accessPath, images,
-            saveParams: new SaveParams { OverwriteMode = OverwriteMode.Confirmed });
+            saveParams: new SaveParams { OverwriteMode = overwriteMode });
         if (success)
         {
             _imageList.MarkSaved(state, images);
@@ -236,7 +236,8 @@ public class ExportController : IExportController
         return false;
     }
 
-    private async Task<bool> DoSaveImages(IList<ProcessedImage> images, ISaveNotify notify, string savePath)
+    private async Task<bool> DoSaveImages(IList<ProcessedImage> images, ISaveNotify notify, string savePath,
+        OverwriteMode overwriteMode = OverwriteMode.Confirmed)
     {
         if (!_writeAccessManager.EnsureWriteAccess(savePath, out var accessPath,
                 images.Count > 1 ? WriteAccessContext.RequireDirectory : WriteAccessContext.Default))
@@ -245,9 +246,8 @@ public class ExportController : IExportController
         }
         var op = _operationFactory.Create<SaveImagesOperation>();
         var state = _imageList.CurrentState;
-        // The save dialog already confirms overwriting
         if (op.Start(accessPath, images, _config.Get(c => c.ImageSettings),
-                new SaveParams { OverwriteMode = OverwriteMode.Confirmed }))
+                new SaveParams { OverwriteMode = overwriteMode }))
         {
             _operationProgress.ShowProgress(op);
         }
