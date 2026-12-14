@@ -43,6 +43,13 @@
                       OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <ProjectReference Include="..\OpenScan.Launcher\OpenScan.Launcher.csproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true"
+                      SetTargetFramework="TargetFramework=net462" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
+                      OutputItemType="OpenScanLauncher" />
+  </ItemGroup>
+
   <ItemGroup>
     <ContentWithTargetPath Include="..\NAPS2.Setup\appsettings.xml">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
@@ -50,4 +57,15 @@
       <TargetPath>appsettings.xml</TargetPath>
     </ContentWithTargetPath>
   </ItemGroup>
+
+  <Target Name="RefreshOpenScanLauncher" AfterTargets="Build"
+          Condition="'@(OpenScanLauncher)' != '' and Exists('$(TargetDir)$(AssemblyName).exe')">
+    <PropertyGroup>
+      <OpenScanRoot>$(MSBuildProjectDirectory)\..</OpenScanRoot>
+      <OpenScanLaunchTarget>$([MSBuild]::MakeRelative('$(OpenScanRoot)', '$(TargetDir)$(AssemblyName).exe'))</OpenScanLaunchTarget>
+    </PropertyGroup>
+    <Copy SourceFiles="@(OpenScanLauncher)" DestinationFiles="$(OpenScanRoot)\OpenScan.exe" SkipUnchangedFiles="true" />
+    <WriteLinesToFile File="$(OpenScanRoot)\.openscan-launch-target" Lines="$(OpenScanLaunchTarget)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
 </Project>

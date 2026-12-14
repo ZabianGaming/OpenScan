@@ -1,4 +1,5 @@
 OpenScan development:
+- Added a repository-root OpenScan.exe launcher that follows the latest Windows app build.
 - Added a Windows scan workspace with scanner discovery, collapsible scan options, and built-in page editing and export.
 
 Changes in 9.0b1:

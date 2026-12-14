@@ -2,13 +2,13 @@
 
 OpenScan is a Windows scanning workspace built on NAPS2. Choose a Windows (WIA) scanner, source, and output format in the left pane. **Show more** opens color, resolution, page size, and destination settings. Scanned or imported pages appear on the right for editing and saving. **Tools → Profiles** opens the NAPS2 profile workflow for other drivers such as TWAIN and eSCL.
 
-To run the OpenScan workspace from source on Windows with the .NET 11 SDK:
+Build the OpenScan workspace on Windows with the .NET 11 SDK:
 
 ```powershell
-dotnet run --project NAPS2.App.Wpf -r win-x64
+dotnet build NAPS2.App.Wpf -r win-x64
 ```
 
-Use `win-arm64` on ARM64 Windows.
+Use `win-arm64` on ARM64 Windows. Double-click `OpenScan.exe` in the repository root after building. Each successful Windows app build refreshes the root launcher's target.
 
 ## NAPS2 - Not Another PDF Scanner
 

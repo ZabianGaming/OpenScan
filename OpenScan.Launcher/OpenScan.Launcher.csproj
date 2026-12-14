@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <AssemblyName>OpenScan</AssemblyName>
+    <RootNamespace>OpenScan.Launcher</RootNamespace>
+    <ApplicationIcon>../NAPS2.Lib/Icons/favicon.ico</ApplicationIcon>
+    <ShouldBeValidatedAsExecutableReference>false</ShouldBeValidatedAsExecutableReference>
+    <Title>OpenScan Launcher</Title>
+    <Product>OpenScan</Product>
+  </PropertyGroup>
+  <Import Project="..\NAPS2.Setup\targets\CommonTargets.targets" />
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+</Project>
