@@ -41,6 +41,9 @@ public class CommonConfig
     [User]
     public string? OpenScanFileExtension { get; set; }
 
+    [User]
+    public int OpenScanResolutionDpi { get; set; }
+
     [App]
     public string? StartupMessageTitle { get; set; }
 

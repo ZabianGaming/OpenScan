@@ -124,14 +124,37 @@ public class ExportController : IExportController
     }
 
     // The caller obtains the destination from a save dialog with overwrite confirmation.
-    public async Task<bool> SaveToPath(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath)
+    public async Task<bool> SaveAndClose(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath)
     {
-        using var images = GetSnapshots(uiImages);
-        return await SaveToPath(uiImages, images, notify, savePath);
+        Dictionary<UiImage, ProcessedImage> versions;
+        DisposableList<ProcessedImage> snapshots;
+        lock (_imageList)
+        {
+            var pages = uiImages.Where(_imageList.Images.Contains).ToList();
+            versions = pages.ToDictionary(page => page, page => page.GetImageWeakReference().ProcessedImage);
+            snapshots = GetSnapshots(pages);
+        }
+        using var images = snapshots;
+        if (!await SaveToPath(uiImages, images, notify, savePath, applyDeletePreference: false))
+        {
+            return false;
+        }
+
+        lock (_imageList)
+        {
+            // A background export can finish after pages have been added or edited.
+            var savedPages = _imageList.Images.Where(page => versions.TryGetValue(page, out var savedVersion) &&
+                ReferenceEquals(page.GetImageWeakReference().ProcessedImage, savedVersion)).ToList();
+            if (savedPages.Count > 0)
+            {
+                _imageList.Mutate(new ImageListMutation.DeleteSelected(), ListSelection.From(savedPages));
+            }
+        }
+        return true;
     }
 
     private async Task<bool> SaveToPath(ICollection<UiImage> uiImages, IList<ProcessedImage> images, ISaveNotify notify,
-        string savePath)
+        string savePath, bool applyDeletePreference = true)
     {
         if (!images.Any())
         {
@@ -141,7 +164,10 @@ public class ExportController : IExportController
                 ? await DoSavePdf(images, notify, savePath)
                 : await DoSaveImages(images, notify, savePath))
         {
-            MaybeDeleteAfterSaving(uiImages);
+            if (applyDeletePreference)
+            {
+                MaybeDeleteAfterSaving(uiImages);
+            }
             return true;
         }
         return false;

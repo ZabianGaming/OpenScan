@@ -152,6 +152,7 @@ public class PreviewPane : IDisposable
     public event EventHandler? Closed;
     public event EventHandler? ViewInPreviewPaneRequested;
     public event EventHandler? PageChanged;
+    public event EventHandler? ActiveEditorChanged;
 
     public LayoutElement CreateView(Window window, bool windowed, LayoutVisibility? singlePageMode = null)
     {
@@ -460,6 +461,7 @@ public class PreviewPane : IDisposable
             toggle.Checked = type == ActiveEditorType;
         }
         _updatingEditTools = false;
+        ActiveEditorChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void ColorSchemeChanged(object? sender, EventArgs e) => Invoker.Current.Invoke(UpdateColors);

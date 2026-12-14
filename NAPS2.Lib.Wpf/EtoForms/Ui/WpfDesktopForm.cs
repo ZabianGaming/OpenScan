@@ -124,14 +124,8 @@ public class WpfDesktopForm : DesktopForm
             Content = "Save as", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
             Margin = new Thickness(0, 0, 8, 0)
         };
-        save.Click += async (_, _) =>
-        {
-            if (await _scanPane.SavePages() && _hasMultiplePages.IsVisible && Config.Get(c => c.EnablePreviewPane) &&
-                ImageList.Selection.FirstOrDefault() is { } page && PreviewPane.CurrentImage != page)
-            {
-                PreviewPane.Show(page);
-            }
-        };
+        PreviewPane.ActiveEditorChanged += (_, _) => save.IsEnabled = PreviewPane.ActiveEditorType == null;
+        save.Click += async (_, _) => await _scanPane.SavePages();
         actions.Children.Add(save);
 
         var tools = new ToolBar { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };

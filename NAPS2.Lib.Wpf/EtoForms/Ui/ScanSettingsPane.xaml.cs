@@ -39,10 +39,11 @@ internal partial class ScanSettingsPane : UserControl
         SetChoices(ColorChoice, defaults.BitDepth,
             new("Color", ScanBitDepth.C24Bit), new("Grayscale", ScanBitDepth.Grayscale),
             new("Black and white", ScanBitDepth.BlackWhite));
-        int defaultDpi = defaults.Resolution.Dpi > 0 ? defaults.Resolution.Dpi : 300;
-        SetChoices(ResolutionChoice, defaultDpi,
-            [.. Enum.GetValues<ScanDpi>().Select(value => value.ToIntDpi()).Append(defaultDpi).Distinct().Order()
-                .Select(dpi => new Choice<int>(dpi == defaultDpi ? $"{dpi} (Default)" : $"{dpi}", dpi))]);
+        SetChoices(ResolutionChoice, owner.Config.Get(c => c.OpenScanResolutionDpi),
+            [.. Enum.GetValues<ScanDpi>().Select(value => value.ToIntDpi())
+                .Select(dpi => new Choice<int>(dpi == 300 ? "300 (Default)" : $"{dpi}", dpi))]);
+        ResolutionChoice.SelectionChanged += (_, _) =>
+            owner.Config.User.Set(c => c.OpenScanResolutionDpi, Selected<int>(ResolutionChoice));
         SetChoices(SizeChoice, defaults.PageSize,
             [.. Enum.GetValues<ScanPageSize>().Where(size => size.PageDimensions() != null || size == defaults.PageSize)
                 .Select(size => new Choice<ScanPageSize>(size.Description(), size))]);
@@ -194,11 +195,11 @@ internal partial class ScanSettingsPane : UserControl
         }
     }
 
-    public async Task<bool> SavePages()
+    public async Task SavePages()
     {
         if (_saving)
         {
-            return false;
+            return;
         }
         _saving = true;
         try
@@ -224,9 +225,9 @@ internal partial class ScanSettingsPane : UserControl
                 {
                     MessageDialog.Show(_owner, $"Use the {format.Extension} extension for {format.Name} files.",
                         "File type does not match", Eto.Forms.MessageBoxType.Warning);
-                    return false;
+                    return;
                 }
-                return await _imageActions.SaveAllToPath(dialog.FileName);
+                await _imageActions.SaveAndCloseAll(dialog.FileName);
             }
         }
         catch (Exception ex)
@@ -238,7 +239,6 @@ internal partial class ScanSettingsPane : UserControl
         {
             _saving = false;
         }
-        return false;
     }
 
     private static void SetChoices<T>(ComboBox combo, T defaultValue, params Choice<T>[] choices)

@@ -51,6 +51,7 @@ public static class InternalDefaults
             HasBeenPromptedForReview = false,
             LastReviewPromptDate = null,
             DeleteAfterSaving = false,
+            OpenScanResolutionDpi = 300,
             DisableSaveNotifications = false,
             DisableExitConfirmation = false,
             SingleInstance = false,
