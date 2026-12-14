@@ -17,6 +17,7 @@ using ContextMenu = System.Windows.Controls.ContextMenu;
 using Image = System.Windows.Controls.Image;
 using Orientation = System.Windows.Controls.Orientation;
 using Separator = System.Windows.Controls.Separator;
+using ToggleButton = System.Windows.Controls.Primitives.ToggleButton;
 using ToolBar = System.Windows.Controls.ToolBar;
 
 namespace NAPS2.EtoForms.Ui;
@@ -119,32 +120,26 @@ public class WpfDesktopForm : DesktopForm
         }
 
         var actions = new DockPanel { Margin = new Thickness(12, 6, 12, 6) };
-        var save = new Button
+        var saves = new StackPanel
         {
-            Content = "Save as", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
-            Margin = new Thickness(0, 0, 8, 0)
+            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 3)
         };
-        PreviewPane.ActiveEditorChanged += (_, _) => save.IsEnabled = PreviewPane.ActiveEditorType == null;
-        save.Click += async (_, _) => await _scanPane.SavePages();
-        var quickSave = new Button
-        {
-            Content = "Quick Save", MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
-            Margin = new Thickness(0, 0, 6, 0), ToolTip = "Save to the scans folder with a date-based filename"
-        };
-        PreviewPane.ActiveEditorChanged += (_, _) => quickSave.IsEnabled = PreviewPane.ActiveEditorType == null;
-        quickSave.Click += async (_, _) => await _scanPane.SavePages(quickSave: true);
-        actions.Children.Add(quickSave);
-        actions.Children.Add(save);
+        DockPanel.SetDock(saves, Dock.Top);
+        actions.Children.Add(saves);
+        AddSave("Quick Save", ScanSettingsPane.SaveMode.QuickSave,
+            "Save to the scans folder with a date-based filename");
+        AddSave("Save as", ScanSettingsPane.SaveMode.SaveAs, "Save a copy and keep editing this scan");
+        AddSave("Save and close", ScanSettingsPane.SaveMode.SaveAndClose, "Save and clear the workspace");
 
         var tools = new ToolBar { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         ToolBarTray.SetIsLocked(tools, true);
         tools.BindEnabled(Commands.ImageMenu);
         actions.Children.Add(tools);
-        AddTool(Commands.Crop, label: Commands.Crop.ToolBarText);
+        AddTool(Commands.Crop, label: Commands.Crop.ToolBarText, editorType: typeof(CropEditor));
         AddTool(Commands.RotateLeft);
         AddTool(Commands.RotateRight);
-        AddTool(Commands.BrightCont);
-        AddTool(Commands.HueSat);
+        AddTool(Commands.BrightCont, editorType: typeof(BrightContEditor));
+        AddTool(Commands.HueSat, editorType: typeof(HueSatEditor));
         AddTool(Commands.DocumentCorrection);
         AddTool(Commands.Undo);
         AddTool(Commands.Redo);
@@ -172,30 +167,65 @@ public class WpfDesktopForm : DesktopForm
 
         return L.Row(
             _scanPane.ToEto().Width(328),
-            L.Column(actions.ToEto().Height(52).Visible(_hasPages), mainContent).Spacing(0).Scale()
+            L.Column(actions.ToEto().Height(84).Visible(_hasPages), mainContent).Spacing(0).Scale()
         ).Spacing(0);
 
-        void AddTool(ActionCommand command, string? label = null, bool singlePageOnly = false)
+        void AddSave(string label, ScanSettingsPane.SaveMode mode, string tooltip)
+        {
+            var button = new Button
+            {
+                Content = label, MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
+                Margin = new Thickness(0, 0, 6, 0), ToolTip = tooltip
+            };
+            PreviewPane.ActiveEditorChanged += (_, _) => button.IsEnabled = PreviewPane.ActiveEditorType == null;
+            button.Click += async (_, _) => await _scanPane.SavePages(mode);
+            saves.Children.Add(button);
+        }
+
+        void AddTool(ActionCommand command, string? label = null, bool singlePageOnly = false, Type? editorType = null)
         {
             var icon = new Image { Width = 16, Height = 16 };
             SetIcon(icon, scale => command.GetIconImage(IconScenario.SmallToolbar, scale));
-            var button = new Button
+            ButtonBase button;
+            if (editorType == null)
             {
-                Content = label != null
-                    ? new StackPanel
+                button = new Button();
+                button.BindCommand(command);
+            }
+            else
+            {
+                var toggle = new ToggleButton
+                {
+                    Style = System.Windows.Application.Current.TryFindResource(typeof(ToggleButton)) as Style
+                };
+                AutomationProperties.SetName(toggle, command.ToolBarText);
+                toggle.BindEnabled(command);
+                void UpdateChecked() => toggle.IsChecked = PreviewPane.ActiveEditorType == editorType;
+                PreviewPane.ActiveEditorChanged += (_, _) => UpdateChecked();
+                toggle.Click += (_, _) =>
+                {
+                    if (PreviewPane.ActiveEditorType == editorType)
                     {
-                        Orientation = Orientation.Horizontal,
-                        Children =
-                        {
-                            icon,
-                            new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0) }
-                        }
+                        PreviewPane.CancelActiveEdit();
                     }
-                    : icon,
-                MinHeight = 32, MinWidth = 32, Padding = new Thickness(6, 0, 6, 0),
-                ToolTip = command.ToolBarText
-            };
-            button.BindCommand(command);
+                    else
+                    {
+                        command.Execute();
+                    }
+                    UpdateChecked();
+                };
+                button = toggle;
+            }
+            button.Content = label != null
+                ? new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children = { icon, new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0) } }
+                }
+                : icon;
+            button.MinHeight = button.MinWidth = 32;
+            button.Padding = new Thickness(6, 0, 6, 0);
+            button.ToolTip = command.ToolBarText;
             button.IsEnabledChanged += (_, _) => icon.Opacity = button.IsEnabled ? 1 : 0.35;
             if (singlePageOnly)
             {

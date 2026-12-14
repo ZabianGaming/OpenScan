@@ -54,6 +54,8 @@ public class ScrollZoomImageViewer
 
     public bool FitIsMinZoom { get; set; }
 
+    public float MinimumFitFraction { get; set; }
+
     public int ImagePadding
     {
         get;
@@ -191,7 +193,13 @@ public class ScrollZoomImageViewer
     // other controls appear next to it); an explicitly chosen zoom level is kept.
     private void OnSizeChanged(object? sender, EventArgs e)
     {
-        if (!_fitToContainer || Image == null) return;
+        if (Image == null) return;
+        if (!_fitToContainer)
+        {
+            if (MinimumFitFraction > 0 && _renderFactor < MinimumZoom)
+                SetZoom(MinimumZoom);
+            return;
+        }
         if (EtoPlatform.Current.IsGtk)
         {
             // Gtk delays adjusting the image view size after the container size changes
@@ -280,7 +288,9 @@ public class ScrollZoomImageViewer
     public float ZoomFactor => _renderFactor;
 
     // GDI doesn't like when the render size (4 bytes per pixel) exceeds int.MaxValue
-    public float MaxZoom => (float) Math.Sqrt(int.MaxValue * 0.99 / (Image!.Width * Image.Height * 4));
+    public float MaxZoom => (float) Math.Sqrt(int.MaxValue * 0.99 / (Image!.Width * (double) Image.Height * 4));
+
+    private float MinimumZoom => Math.Min(MaxZoom, Math.Max(0.01f, MinimumFitFraction * FitFactor));
 
     public void ChangeZoom(float step, bool anchorToMouse = false)
     {
@@ -290,17 +300,20 @@ public class ScrollZoomImageViewer
 
     public void SetZoom(float value, bool anchorToMouse = false)
     {
-        if (FitIsMinZoom && value <= FitFactor)
+        if (Image == null) return;
+        if (MinimumFitFraction == 0 && FitIsMinZoom && value <= FitFactor)
         {
             ZoomToContainer();
             return;
         }
         _fitToContainer = false;
-        _renderFactor = value.Clamp(0.01f, MaxZoom);
+        var factor = value.Clamp(MinimumZoom, MaxZoom);
+        if (_renderFactor == factor) return;
+        _renderFactor = factor;
         _scrollable.SuspendLayout();
         var anchor = GetMouseAnchor(anchorToMouse);
         RenderSize =
-            Size.Round(new SizeF(Image!.Width * _renderFactor, Image.Height * _renderFactor));
+            Size.Round(new SizeF(Image.Width * _renderFactor, Image.Height * _renderFactor));
         _scrollable.ResumeLayout();
         SetMouseAnchor(anchor);
         ZoomChanged?.Invoke(this, new ZoomChangedEventArgs(_renderFactor));
@@ -309,6 +322,11 @@ public class ScrollZoomImageViewer
     public void ZoomToActual()
     {
         if (Image == null) return;
+        if (MinimumFitFraction > 0 && MinimumZoom > 1)
+        {
+            SetZoom(MinimumZoom);
+            return;
+        }
         _fitToContainer = false;
         RenderSize = new Size(Image.Width, Image.Height);
         _renderFactor = 1f;

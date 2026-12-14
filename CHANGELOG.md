@@ -1,4 +1,6 @@
 OpenScan development:
+- Limit single-page zoom-out to 75% of the fitted size and highlight the active edit tool.
+- Keep pages open after Save as and offer a separate Save and close action.
 - Filter scan settings using the selected scanner and paper source, and add Quick Save with dated filenames.
 - Default to 300 DPI, remember the selected resolution, and close exported pages after confirming a successful Save as.
 - Show “Scanning...” in the flatbed progress dialog.

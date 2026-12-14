@@ -163,6 +163,8 @@ public class PreviewPane : IDisposable
         {
             ImageViewer.ZoomOnMouseWheel = true;
             ImageViewer.ImagePadding = 12;
+            singlePageMode.IsVisibleChanged += (_, _) =>
+                ImageViewer.MinimumFitFraction = singlePageMode.IsVisible ? 0.75f : 0;
         }
         AssignKeyboardShortcuts();
         // Gtk toolbar items need their icons before they're added to the toolbar, and those need the window scale
@@ -685,6 +687,8 @@ public class PreviewPane : IDisposable
             _editCommands[editorType].Execute();
         }
     }
+
+    public void CancelActiveEdit() => _editor?.CancelButton.PerformClick();
 
     private void EndEdit()
     {

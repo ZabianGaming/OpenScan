@@ -123,6 +123,12 @@ public class ExportController : IExportController
         return await SaveToPath(uiImages, images, notify, savePath);
     }
 
+    public async Task<bool> SaveWithoutClosing(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath)
+    {
+        using var images = GetSnapshots(uiImages);
+        return await SaveToPath(uiImages, images, notify, savePath, applyDeletePreference: false);
+    }
+
     public async Task<bool> SaveAndClose(ICollection<UiImage> uiImages, ISaveNotify notify, string savePath,
         OverwriteMode overwriteMode = OverwriteMode.Confirmed)
     {

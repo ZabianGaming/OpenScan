@@ -347,7 +347,9 @@ internal partial class ScanSettingsPane : UserControl
         }
     }
 
-    public async Task SavePages(bool quickSave = false)
+    public enum SaveMode { SaveAs, SaveAndClose, QuickSave }
+
+    public async Task SavePages(SaveMode mode)
     {
         if (_saving)
         {
@@ -358,7 +360,7 @@ internal partial class ScanSettingsPane : UserControl
         {
             var format = (FileFormat) FormatChoice.SelectedItem;
             string folder = SaveFolder;
-            if (quickSave)
+            if (mode == SaveMode.QuickSave)
             {
                 Directory.CreateDirectory(folder);
                 var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
@@ -387,7 +389,10 @@ internal partial class ScanSettingsPane : UserControl
                         "File type does not match", Eto.Forms.MessageBoxType.Warning);
                     return;
                 }
-                await _imageActions.SaveAndCloseAll(dialog.FileName);
+                if (mode == SaveMode.SaveAndClose)
+                    await _imageActions.SaveAndCloseAll(dialog.FileName);
+                else
+                    await _imageActions.SaveAllWithoutClosing(dialog.FileName);
             }
         }
         catch (Exception ex)
