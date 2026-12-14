@@ -1,4 +1,5 @@
 OpenScan development:
+- Remove the idle fill from edit tools and add spacing between their button highlights.
 - Limit single-page zoom-out to 75% of the fitted size and highlight the active edit tool.
 - Keep pages open after Save as and offer a separate Save and close action.
 - Filter scan settings using the selected scanner and paper source, and add Quick Save with dated filenames.

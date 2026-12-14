@@ -132,6 +132,7 @@ public class WpfDesktopForm : DesktopForm
         AddSave("Save and close", ScanSettingsPane.SaveMode.SaveAndClose, "Save and clear the workspace");
 
         var tools = new ToolBar { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        var toolSpacing = new Thickness(0, 0, 4, 0);
         ToolBarTray.SetIsLocked(tools, true);
         tools.BindEnabled(Commands.ImageMenu);
         actions.Children.Add(tools);
@@ -145,7 +146,11 @@ public class WpfDesktopForm : DesktopForm
         AddTool(Commands.Redo);
         AddTool(Commands.Delete);
 
-        var more = new Button { Content = "More ▾", MinHeight = 32, ToolTip = "More editing tools" };
+        var more = new Button
+        {
+            Content = "More ▾", MinHeight = 32, ToolTip = "More editing tools",
+            Margin = toolSpacing, Template = XamlTemplates.ToolBarButtonTemplate
+        };
         AutomationProperties.SetName(more, "More editing tools");
         tools.Items.Add(more);
         var moreMenu = new MenuProvider()
@@ -189,14 +194,14 @@ public class WpfDesktopForm : DesktopForm
             ButtonBase button;
             if (editorType == null)
             {
-                button = new Button();
+                button = new Button { Template = XamlTemplates.ToolBarButtonTemplate };
                 button.BindCommand(command);
             }
             else
             {
                 var toggle = new ToggleButton
                 {
-                    Style = System.Windows.Application.Current.TryFindResource(typeof(ToggleButton)) as Style
+                    Template = XamlTemplates.ToolBarToggleButtonTemplate
                 };
                 AutomationProperties.SetName(toggle, command.ToolBarText);
                 toggle.BindEnabled(command);
@@ -224,9 +229,10 @@ public class WpfDesktopForm : DesktopForm
                 }
                 : icon;
             button.MinHeight = button.MinWidth = 32;
+            button.Margin = toolSpacing;
             button.Padding = new Thickness(6, 0, 6, 0);
             button.ToolTip = command.ToolBarText;
-            button.IsEnabledChanged += (_, _) => icon.Opacity = button.IsEnabled ? 1 : 0.35;
+            button.FocusVisualStyle = XamlTemplates.InsetFocusVisualStyle;
             if (singlePageOnly)
             {
                 button.Visibility = Visibility.Collapsed;
