@@ -149,7 +149,8 @@ public class WpfDesktopForm : DesktopForm
         var more = new Button
         {
             Content = "More ▾", MinHeight = 32, ToolTip = "More editing tools",
-            Margin = toolSpacing, Template = XamlTemplates.ToolBarButtonTemplate
+            Margin = toolSpacing, Padding = new Thickness(6, 0, 6, 0),
+            Template = XamlTemplates.ToolBarButtonTemplate, FocusVisualStyle = XamlTemplates.InsetFocusVisualStyle
         };
         AutomationProperties.SetName(more, "More editing tools");
         tools.Items.Add(more);

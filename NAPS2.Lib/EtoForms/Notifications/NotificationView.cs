@@ -13,6 +13,8 @@ public abstract class NotificationView : IDisposable
     protected const int HIDE_LONG = 60 * 1000;
     protected const int HIDE_SHORT = 5 * 1000;
 
+    private Timer? _hideTimer;
+
     protected NotificationView(NotificationModel model)
     {
         Model = model;
@@ -21,6 +23,8 @@ public abstract class NotificationView : IDisposable
     public NotificationModel Model { get; }
 
     protected int HideTimeout { get; set; }
+
+    protected bool StartHideTimerOnLoad { get; init; }
 
     protected bool ShowClose { get; set; } = true;
 
@@ -75,6 +79,12 @@ public abstract class NotificationView : IDisposable
 
         if (HideTimeout > 0)
         {
+            if (StartHideTimerOnLoad)
+            {
+                _hideTimer ??= CreateTimer();
+                return;
+            }
+
             // Don't start the timer until the user is interacting with the window
             void StartTimer(object? sender, EventArgs e)
             {
@@ -143,5 +153,6 @@ public abstract class NotificationView : IDisposable
 
     public virtual void Dispose()
     {
+        _hideTimer?.Dispose();
     }
 }

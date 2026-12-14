@@ -47,5 +47,9 @@ public class NotificationArea : IDisposable
     public void Dispose()
     {
         _manager.Updated -= NotificationsUpdated;
+        foreach (var (view, _) in _items.Values)
+        {
+            view.Dispose();
+        }
     }
 }

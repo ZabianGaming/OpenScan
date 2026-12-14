@@ -1,4 +1,5 @@
 OpenScan development:
+- Match the More button's highlight padding to the edit toolbar and dismiss save confirmations after seven seconds.
 - Remove the idle fill from edit tools and add spacing between their button highlights.
 - Limit single-page zoom-out to 75% of the fitted size and highlight the active edit tool.
 - Keep pages open after Save as and offer a separate Save and close action.
