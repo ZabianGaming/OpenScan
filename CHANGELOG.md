@@ -1,4 +1,5 @@
 OpenScan development:
+- Release builds no longer change every file on each commit, so updates download only what changed.
 - Show the installed OpenScan version in the About window.
 - Added Tools → Check for updates (v1.0.0 is the full install; later releases point new users to it) with automatic checks on launch; updates download only changed files from GitHub releases and restart OpenScan.
 - Match the More button's highlight padding to the edit toolbar and dismiss save confirmations after seven seconds.
