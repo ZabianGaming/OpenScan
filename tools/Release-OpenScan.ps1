@@ -64,12 +64,24 @@ function Invoke-Checked([string] $exe, [string[]] $arguments) {
 # Release builds must not embed the commit ID, or every commit changes every assembly and updates re-download them.
 # Only our own commit counts: the .NET runtime's DLLs carry Microsoft's (fixed) build commit, which is fine.
 function Assert-NoCommitInVersions([string] $folder, [string] $commit) {
+    if ($commit.Length -lt 7) { throw "Couldn't read the current commit ID." }
+    $short = $commit.Substring(0, 7).ToLowerInvariant()
     $root = (Resolve-Path $folder).Path.TrimEnd('\') + '\'
     foreach ($file in Get-ChildItem -Path $folder -Recurse -File -Include *.dll, *.exe) {
         $productVersion = $file.VersionInfo.ProductVersion
-        if ($productVersion -and $productVersion.Contains($commit)) {
+        if ($productVersion -and $productVersion.ToLowerInvariant().Contains($short)) {
             $rel = $file.FullName.Substring($root.Length)
             throw "$rel has commit-specific version '$productVersion'; release builds must not include the commit ID."
+        }
+    }
+    # Our own binaries may also carry the ID elsewhere (assembly metadata, generated constants), as ASCII or UTF-16.
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $utf16 = ($short.ToCharArray() | ForEach-Object { "$_`0" }) -join ""
+    foreach ($file in Get-ChildItem -Path $folder -Recurse -File -Include NAPS2*.dll, NAPS2*.exe, OpenScan.exe) {
+        $text = $latin1.GetString([IO.File]::ReadAllBytes($file.FullName)).ToLowerInvariant()
+        if ($text.Contains($short) -or $text.Contains($utf16)) {
+            $rel = $file.FullName.Substring($root.Length)
+            throw "$rel contains the commit ID $short; release builds must not include the commit ID."
         }
     }
 }
