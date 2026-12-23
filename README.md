@@ -10,6 +10,22 @@ dotnet build NAPS2.App.Wpf -r win-x64
 
 Use `win-arm64` on ARM64 Windows. Double-click `OpenScan.exe` in the repository root after building. Each successful Windows app build refreshes the root launcher's target.
 
+## Install
+
+1. Open [Releases](https://github.com/ZabianGaming/OpenScan/releases) and download `openscan-files.zip` from **OpenScan 1.0.0**.
+2. Unzip it into a folder of your choice, such as `Documents\OpenScan`.
+3. Run `OpenScan.exe` in that folder.
+
+OpenScan checks for updates when it starts and shows a notice when one is ready. You can also use **Tools → Check for updates**. Updates download only the files that changed, then OpenScan restarts itself. Turn off **Check for updates on launch** in that window to stop the automatic check.
+
+## Releasing
+
+1. Bump `OpenScanVersion` in `NAPS2.Setup/targets/OpenScanVersion.props`.
+2. Preview: `.\tools\Release-OpenScan.ps1 -DryRun`. It builds the app and lists the files that changed since the latest release.
+3. Publish: `.\tools\Release-OpenScan.ps1 -Notes "What changed"`. This needs the .NET 11 SDK and a signed-in `gh` CLI.
+
+Each release has `openscan-manifest.json`, which lists every file and the release that holds it, plus `openscan-files.zip`, which holds only the files that are new or changed. The first release contains every file. Builds are deterministic, so files whose source didn't change are not uploaded again.
+
 ## NAPS2 - Not Another PDF Scanner
 
 <p align="center">

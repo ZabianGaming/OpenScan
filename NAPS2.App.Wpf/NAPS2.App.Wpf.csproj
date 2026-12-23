@@ -59,7 +59,7 @@
   </ItemGroup>
 
   <Target Name="RefreshOpenScanLauncher" AfterTargets="Build"
-          Condition="'@(OpenScanLauncher)' != '' and Exists('$(TargetDir)$(AssemblyName).exe')">
+          Condition="'@(OpenScanLauncher)' != '' and '$(OpenScanRelease)' != 'true' and Exists('$(TargetDir)$(AssemblyName).exe')">
     <PropertyGroup>
       <OpenScanRoot>$(MSBuildProjectDirectory)\..</OpenScanRoot>
       <OpenScanLaunchTarget>$([MSBuild]::MakeRelative('$(OpenScanRoot)', '$(TargetDir)$(AssemblyName).exe'))</OpenScanLaunchTarget>

@@ -10,3 +10,4 @@ packages/
 /.openscan-launch-target
 /OpenScan.Launcher/bin/
 /OpenScan.Launcher/obj/
+/.openscan-release/
