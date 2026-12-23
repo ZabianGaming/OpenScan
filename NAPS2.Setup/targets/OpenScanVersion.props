@@ -2,6 +2,6 @@
     <!-- The OpenScan release version (independent of NAPS2's Version). Bump it before running
          tools/Release-OpenScan.ps1; releases are tagged v$(OpenScanVersion). -->
     <PropertyGroup>
-        <OpenScanVersion>1.0.0</OpenScanVersion>
+        <OpenScanVersion>1.0.1</OpenScanVersion>
     </PropertyGroup>
 </Project>

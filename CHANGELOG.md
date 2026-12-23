@@ -1,4 +1,5 @@
 OpenScan development:
+- Show the installed OpenScan version in the About window.
 - Added Tools → Check for updates with automatic checks on launch; updates download only changed files from GitHub releases and restart OpenScan.
 - Match the More button's highlight padding to the edit toolbar and dismiss save confirmations after seven seconds.
 - Remove the idle fill from edit tools and add spacing between their button highlights.
