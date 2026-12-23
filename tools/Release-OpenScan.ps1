@@ -67,8 +67,13 @@ $version = ($props.Project.PropertyGroup.OpenScanVersion | Out-String).Trim()
 $tag = "v$version"
 Write-Host "OpenScan $version ($tag)"
 
+$commit = $null
 if (-not $DryRun) {
     if ((Invoke-Quiet "gh" @("release", "view", $tag, "--repo", $Repo)) -eq 0) { throw "Release $tag already exists. Bump OpenScanVersion first." }
+    # The tag must point at exactly the code being built, so require a clean, pushed commit.
+    if (git -C $repoRoot status --porcelain) { throw "Commit or stash your changes before releasing." }
+    $commit = (git -C $repoRoot rev-parse HEAD).Trim()
+    if (-not (git -C $repoRoot branch -r --contains $commit)) { throw "Push $commit to origin before releasing." }
 }
 
 # --- Previous manifest (resolved before building so a GitHub problem fails fast) ---
@@ -181,7 +186,7 @@ if ($DryRun) {
 
 $notesFile = Join-Path $work "notes.md"
 [IO.File]::WriteAllText($notesFile, $Notes, (New-Object Text.UTF8Encoding $false))
-Invoke-Checked "gh" @("release", "create", $tag, $zipPath, $manifestPath, "--repo", $Repo,
+Invoke-Checked "gh" @("release", "create", $tag, $zipPath, $manifestPath, "--repo", $Repo, "--target", $commit,
     "--title", "OpenScan $version", "--notes-file", $notesFile)
 Write-Host "Published $tag"
 exit 0
