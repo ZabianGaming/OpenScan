@@ -16,6 +16,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\NAPS2.Lib\NAPS2.Lib.csproj" />
+        <Compile Include="..\OpenScan.Launcher\UpdateApplier.cs" Link="Update\OpenScan\Linked\UpdateApplier.cs" />
         <ProjectReference Include="..\NAPS2.Sdk.Tests\NAPS2.Sdk.Tests.csproj" />
 
         <PackageReference Include="NAPS2.Jpeg.Binaries" Version="2.0.1" />

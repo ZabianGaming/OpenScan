@@ -10,6 +10,18 @@ internal static class Program
         try
         {
             var root = AppDomain.CurrentDomain.BaseDirectory;
+            var args = Environment.GetCommandLineArgs();
+            var arguments = GetRawArguments();
+            if (args.Length >= 3 && args[1] == "--apply-update")
+            {
+                ApplyUpdate(root, args[2]);
+                arguments = "";
+            }
+            else
+            {
+                UpdateApplier.CleanupOld(root);
+            }
+
             var target = File.ReadAllText(Path.Combine(root, ".openscan-launch-target")).Trim();
             var executable = Path.GetFullPath(Path.Combine(root, target));
             if (!File.Exists(executable))
@@ -17,7 +29,7 @@ internal static class Program
                 throw new FileNotFoundException();
             }
 
-            Process.Start(new ProcessStartInfo(executable, GetRawArguments())
+            Process.Start(new ProcessStartInfo(executable, arguments)
             {
                 UseShellExecute = false
             });
@@ -27,6 +39,28 @@ internal static class Program
         {
             MessageBox.Show("OpenScan could not start. Build the Windows app to refresh the launcher.",
                 "OpenScan", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private static void ApplyUpdate(string root, string pidArg)
+    {
+        if (int.TryParse(pidArg, out var pid))
+        {
+            try
+            {
+                using var app = Process.GetProcessById(pid);
+                app.WaitForExit(30_000);
+            }
+            catch (ArgumentException)
+            {
+                // Already exited.
+            }
+        }
+
+        if (UpdateApplier.Apply(root, TimeSpan.FromSeconds(10)) == UpdateApplier.ApplyResult.RolledBack)
+        {
+            MessageBox.Show("Update failed. OpenScan was restored to the previous version.",
+                "OpenScan", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
