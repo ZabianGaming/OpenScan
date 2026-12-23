@@ -276,6 +276,7 @@ public class WpfDesktopForm : DesktopForm
             .Append(Commands.ImageSettings)
             .Separator()
             .Append(Commands.Settings)
+            .Append(Commands.CheckForUpdates)
             .Append(Commands.About)
             .Separator()
             .Append(toggleToolbar);

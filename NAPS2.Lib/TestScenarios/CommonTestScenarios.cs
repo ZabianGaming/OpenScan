@@ -351,6 +351,18 @@ internal class CommonTestScenarios : TestScenarioProvider
                 setup.Config(c => c.CheckForUpdates, true);
                 setup.FakeUpdate = new UpdateInfo("NAPS2 8.3.0", "", [], []);
             });
+        Add("updates-dev-build", () => ShowForm<UpdatesForm>([]));
+        Add("updates-up-to-date", () => ShowForm<UpdatesForm>([]),
+            setup => setup.FakeOpenScanReleaseInstall = true, variant: true);
+        Add("updates-available", () => ShowForm<UpdatesForm>([]),
+            setup =>
+            {
+                setup.FakeOpenScanReleaseInstall = true;
+                var manifest = new NAPS2.Update.OpenScan.OpenScanManifest("1.1.0", "win-x64", []);
+                setup.FakeOpenScanUpdate = new NAPS2.Update.OpenScan.OpenScanUpdate("1.1.0",
+                    "- Added Check for updates" + Environment.NewLine + "- Faster startup", manifest,
+                    new NAPS2.Update.OpenScan.UpdatePlan([], [], []), [], 4_400_000);
+            });
         Add("settings", () => ShowForm<CombinedSettingsForm>([K(UiStrings.KeepSession)]));
         Add("toolbar-settings", () => ShowForm<CombinedSettingsForm>(
             [

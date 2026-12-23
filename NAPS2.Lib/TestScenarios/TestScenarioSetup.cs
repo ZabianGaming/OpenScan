@@ -54,6 +54,10 @@ public class TestScenarioSetup
 
     public bool FakeUpdateCheckNeverCompletes { get; set; }
 
+    public NAPS2.Update.OpenScan.OpenScanUpdate? FakeOpenScanUpdate { get; set; }
+
+    public bool FakeOpenScanReleaseInstall { get; set; }
+
     /// <summary>
     /// The applications available for "open with" (null to use the real ones).
     /// </summary>

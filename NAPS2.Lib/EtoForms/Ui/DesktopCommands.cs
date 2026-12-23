@@ -322,6 +322,10 @@ public class DesktopCommands : IDisposable
         {
             Text = UiStrings.CustomizeToolbar
         };
+        CheckForUpdates = new ActionCommand(desktopSubFormController.ShowUpdatesForm)
+        {
+            Text = "Check for updates"
+        };
         About = new ActionCommand(desktopSubFormController.ShowAboutForm)
         {
             Text = UiStrings.About,
@@ -510,6 +514,8 @@ public class DesktopCommands : IDisposable
     public ActionCommand LanguageMenu { get; set; }
     public ActionCommand Settings { get; set; }
     public ActionCommand CustomizeToolbar { get; set; }
+    public ActionCommand CheckForUpdates { get; set; }
+
     public ActionCommand About { get; set; }
     public ActionCommand ZoomIn { get; set; }
     public ActionCommand ZoomOut { get; set; }

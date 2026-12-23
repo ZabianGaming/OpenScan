@@ -26,6 +26,8 @@ public interface IDesktopSubFormController
     void ShowImageSettingsForm();
     void ShowEmailSettingsForm();
     void ShowAboutForm();
+
+    void ShowUpdatesForm();
     void ShowSettingsForm();
     void ShowToolbarSettingsForm();
     void ShowManualDuplexForm();
