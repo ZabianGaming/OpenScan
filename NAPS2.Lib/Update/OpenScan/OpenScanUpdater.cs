@@ -184,9 +184,24 @@ public class OpenScanUpdater : IOpenScanUpdater
         public void Report(long value) => report(value);
     }
 
-    public void ScheduleApplyOnExit() => throw new NotImplementedException();
+    public void ScheduleApplyOnExit() => ApplyScheduled = File.Exists(PendingPath);
 
-    public bool ApplyScheduled => false;
+    public bool ApplyScheduled { get; private set; }
 
-    public void LaunchScheduledApply() => throw new NotImplementedException();
+    public void LaunchScheduledApply()
+    {
+        var launcher = Path.Combine(_installRoot, "OpenScan.exe");
+        try
+        {
+            Process.Start(new ProcessStartInfo(launcher, $"--apply-update {Environment.ProcessId}")
+            {
+                UseShellExecute = false
+            });
+        }
+        catch (Exception ex)
+        {
+            // The staged files stay in place; the next update attempt re-stages them.
+            Log.ErrorException("Could not start the OpenScan launcher to apply the update", ex);
+        }
+    }
 }

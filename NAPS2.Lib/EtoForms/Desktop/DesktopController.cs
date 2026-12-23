@@ -12,6 +12,7 @@ using NAPS2.Remoting;
 using NAPS2.Remoting.Server;
 using NAPS2.Scan;
 using NAPS2.Update;
+using NAPS2.Update.OpenScan;
 
 namespace NAPS2.EtoForms.Desktop;
 
@@ -25,7 +26,8 @@ public class DesktopController
     private readonly Naps2Config _config;
     private readonly IOperationFactory _operationFactory;
     private readonly StillImage _stillImage;
-    private readonly IUpdateChecker _updateChecker;
+    private readonly IOpenScanUpdater _openScanUpdater;
+    private readonly OpenScanLaunchCheck _openScanLaunchCheck;
     private readonly INotify _notify;
     private readonly ImageClipboard _imageClipboard;
     private readonly ImageListActions _imageListActions;
@@ -49,7 +51,7 @@ public class DesktopController
         RecoveryStorageManager recoveryStorageManager, ThumbnailController thumbnailController,
         OperationProgress operationProgress, Naps2Config config, IOperationFactory operationFactory,
         StillImage stillImage,
-        IUpdateChecker updateChecker, INotify notify,
+        IOpenScanUpdater openScanUpdater, OpenScanLaunchCheck openScanLaunchCheck, INotify notify,
         ImageClipboard imageClipboard, ImageListActions imageListActions,
         DialogHelper dialogHelper,
         DesktopImagesController desktopImagesController, IDesktopScanController desktopScanController,
@@ -65,7 +67,8 @@ public class DesktopController
         _config = config;
         _operationFactory = operationFactory;
         _stillImage = stillImage;
-        _updateChecker = updateChecker;
+        _openScanUpdater = openScanUpdater;
+        _openScanLaunchCheck = openScanLaunchCheck;
         _notify = notify;
         _imageClipboard = imageClipboard;
         _imageListActions = imageListActions;
@@ -138,34 +141,7 @@ public class DesktopController
 
     private void ShowUpdatePrompt()
     {
-#if !MSI
-        if (OperatingSystem.IsWindows() &&
-            _config.Get(c => c.CheckForUpdates) &&
-            !_config.Get(c => c.NoUpdatePrompt) &&
-            (!_config.Get(c => c.HasCheckedForUpdates) ||
-             _config.Get(c => c.LastUpdateCheckDate) < DateTime.Now - UpdateChecker.CheckInterval))
-        {
-            _updateChecker.CheckForUpdates().ContinueWith(task =>
-            {
-                if (task.IsFaulted)
-                {
-                    Log.ErrorException("Error checking for updates", task.Exception!);
-                }
-                else
-                {
-                    var transact = _config.User.BeginTransaction();
-                    transact.Set(c => c.HasCheckedForUpdates, true);
-                    transact.Set(c => c.LastUpdateCheckDate, DateTime.Now);
-                    transact.Commit();
-                }
-                var update = task.Result;
-                if (update != null)
-                {
-                    _notify.UpdateAvailable(_updateChecker, update);
-                }
-            }).AssertNoAwait();
-        }
-#endif
+        _openScanLaunchCheck.Run().AssertNoAwait();
     }
 
     private void SetFirstRunDate()
@@ -210,6 +186,10 @@ public class DesktopController
         _closed = true;
         _thumbnailController.Dispose();
         _scanningContext.WorkerFactory!.StopSpareWorkers().Wait();
+        if (_openScanUpdater.ApplyScheduled)
+        {
+            _openScanUpdater.LaunchScheduledApply();
+        }
     }
 
     public bool PrepareForClosing(bool userClosing)

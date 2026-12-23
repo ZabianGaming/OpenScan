@@ -15,10 +15,9 @@ public class AboutForm : EtoDialogBase
     private const string DONATE_URL = "https://www.naps2.com/donate?src=about";
 
     private readonly Button _donateButton;
-    private readonly IUpdateChecker _updateChecker;
     private readonly CheckBox _enableDebugLogging = C.CheckBox(UiStrings.EnableDebugLogging);
 
-    public AboutForm(Naps2Config config, IUpdateChecker updateChecker, ScanningContext scanningContext)
+    public AboutForm(Naps2Config config, ScanningContext scanningContext)
         : base(config)
     {
         Title = UiStrings.AboutFormTitle;
@@ -38,8 +37,6 @@ public class AboutForm : EtoDialogBase
             NLogConfig.EnvDebugLogging = _enableDebugLogging.IsChecked();
             scanningContext.WorkerFactory?.RecreateSpareWorkers();
         };
-
-        _updateChecker = updateChecker;
     }
 
     protected override void BuildLayout()
@@ -64,7 +61,6 @@ public class AboutForm : EtoDialogBase
                             _donateButton
                         ).Padding(left: 10)
                 ),
-                GetUpdateWidget(),
                 C.TextSpace(),
                 C.NoWrap(string.Format(UiStrings.CopyrightFormat, AssemblyHelper.COPYRIGHT_YEARS)),
                 Config.AppLocked.Has(c => c.EnableDebugLogging)
@@ -83,15 +79,5 @@ public class AboutForm : EtoDialogBase
                 )
             )
         );
-    }
-
-    private LayoutElement GetUpdateWidget()
-    {
-#if MSI
-        return C.None();
-#else
-        if (!OperatingSystem.IsWindows()) return C.None();
-        return new UpdateCheckWidget(_updateChecker, Config);
-#endif
     }
 }

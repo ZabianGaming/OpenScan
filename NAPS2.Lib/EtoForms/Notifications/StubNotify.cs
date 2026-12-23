@@ -1,4 +1,5 @@
 using NAPS2.Update;
+using NAPS2.Update.OpenScan;
 
 namespace NAPS2.EtoForms.Notifications;
 
@@ -25,6 +26,10 @@ public class StubNotify : INotify
     }
 
     public void UpdateAvailable(IUpdateChecker updateChecker, UpdateInfo update)
+    {
+    }
+
+    public void OpenScanUpdateAvailable(OpenScanUpdate update, Action openUpdates)
     {
     }
 
