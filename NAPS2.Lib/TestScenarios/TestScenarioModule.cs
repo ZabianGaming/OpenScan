@@ -44,6 +44,7 @@ public class TestScenarioModule : Module
         builder.RegisterType<CommonTestScenarios>().As<TestScenarioProvider>();
         builder.RegisterDecorator<FakeScanBridgeFactory, IScanBridgeFactory>();
         builder.RegisterDecorator<FakeUpdateChecker, IUpdateChecker>();
+        builder.RegisterType<FakeOpenScanUpdater>().As<NAPS2.Update.OpenScan.IOpenScanUpdater>().SingleInstance();
         builder.RegisterDecorator<FakeOpenWith, IOpenWith>();
         builder.RegisterBuildCallback(ctx =>
         {

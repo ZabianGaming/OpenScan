@@ -190,4 +190,9 @@ public class DesktopSubFormController : IDesktopSubFormController
     {
         _formFactory.Create<AboutForm>().ShowModal();
     }
+
+    public void ShowUpdatesForm()
+    {
+        _formFactory.Create<UpdatesForm>().ShowModal();
+    }
 }

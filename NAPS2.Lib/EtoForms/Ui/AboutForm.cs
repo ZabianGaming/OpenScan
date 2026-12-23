@@ -3,7 +3,7 @@ using Eto.Forms;
 using NAPS2.EtoForms.Layout;
 using NAPS2.EtoForms.Widgets;
 using NAPS2.Scan;
-using NAPS2.Update;
+using NAPS2.Update.OpenScan;
 
 namespace NAPS2.EtoForms.Ui;
 
@@ -15,12 +15,13 @@ public class AboutForm : EtoDialogBase
     private const string DONATE_URL = "https://www.naps2.com/donate?src=about";
 
     private readonly Button _donateButton;
-    private readonly IUpdateChecker _updateChecker;
     private readonly CheckBox _enableDebugLogging = C.CheckBox(UiStrings.EnableDebugLogging);
+    private readonly string? _openScanVersion;
 
-    public AboutForm(Naps2Config config, IUpdateChecker updateChecker, ScanningContext scanningContext)
+    public AboutForm(Naps2Config config, ScanningContext scanningContext, IOpenScanUpdater openScanUpdater)
         : base(config)
     {
+        _openScanVersion = openScanUpdater.InstalledVersion;
         Title = UiStrings.AboutFormTitle;
         IconName = "information";
 
@@ -38,8 +39,6 @@ public class AboutForm : EtoDialogBase
             NLogConfig.EnvDebugLogging = _enableDebugLogging.IsChecked();
             scanningContext.WorkerFactory?.RecreateSpareWorkers();
         };
-
-        _updateChecker = updateChecker;
     }
 
     protected override void BuildLayout()
@@ -52,6 +51,7 @@ public class AboutForm : EtoDialogBase
             L.Column(new ImageView { Image = Icons.scanner_128.ToEtoImage() }).Padding(right: 4),
             L.Column(
                 C.NoWrap(AssemblyHelper.Product),
+                _openScanVersion == null ? C.None() : C.NoWrap($"OpenScan {_openScanVersion}"),
                 L.Row(
                     L.Column(
                         C.NoWrap(string.Format(UiStrings.Version, AssemblyHelper.Version)),
@@ -64,7 +64,6 @@ public class AboutForm : EtoDialogBase
                             _donateButton
                         ).Padding(left: 10)
                 ),
-                GetUpdateWidget(),
                 C.TextSpace(),
                 C.NoWrap(string.Format(UiStrings.CopyrightFormat, AssemblyHelper.COPYRIGHT_YEARS)),
                 Config.AppLocked.Has(c => c.EnableDebugLogging)
@@ -83,15 +82,5 @@ public class AboutForm : EtoDialogBase
                 )
             )
         );
-    }
-
-    private LayoutElement GetUpdateWidget()
-    {
-#if MSI
-        return C.None();
-#else
-        if (!OperatingSystem.IsWindows()) return C.None();
-        return new UpdateCheckWidget(_updateChecker, Config);
-#endif
     }
 }

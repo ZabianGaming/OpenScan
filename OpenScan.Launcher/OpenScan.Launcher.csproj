@@ -13,5 +13,6 @@
   <Import Project="..\NAPS2.Setup\targets\CommonTargets.targets" />
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />
+    <Compile Include="..\NAPS2.Lib\Update\OpenScan\PendingUpdateFile.cs" Link="PendingUpdateFile.cs" />
   </ItemGroup>
 </Project>

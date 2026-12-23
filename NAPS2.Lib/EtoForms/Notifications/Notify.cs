@@ -1,4 +1,5 @@
 using NAPS2.Update;
+using NAPS2.Update.OpenScan;
 
 namespace NAPS2.EtoForms.Notifications;
 
@@ -44,6 +45,11 @@ public class Notify : INotify
     public void UpdateAvailable(IUpdateChecker updateChecker, UpdateInfo update)
     {
         _notificationManager.Show(new UpdateNotification(updateChecker, update));
+    }
+
+    public void OpenScanUpdateAvailable(OpenScanUpdate update, Action openUpdates)
+    {
+        _notificationManager.Show(new OpenScanUpdateNotification(update, openUpdates));
     }
 
     public void PagesReordered()

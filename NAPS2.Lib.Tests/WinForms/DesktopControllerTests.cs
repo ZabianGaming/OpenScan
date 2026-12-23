@@ -9,7 +9,7 @@ using NAPS2.Remoting.Server;
 using NAPS2.Remoting.Worker;
 using NAPS2.Sdk.Tests;
 using NAPS2.Sdk.Tests.Asserts;
-using NAPS2.Update;
+using NAPS2.Update.OpenScan;
 using NSubstitute;
 using Xunit;
 
@@ -28,7 +28,7 @@ public class DesktopControllerTests : ContextualTests
     private readonly Naps2Config _config;
     private readonly IOperationFactory _operationFactory;
     private readonly StillImage _stillImage;
-    private readonly IUpdateChecker _updateChecker;
+    private readonly IOpenScanUpdater _openScanUpdater;
     private readonly INotify _notify;
     private readonly ImageClipboard _imageClipboard;
     private readonly IExportController _exportHelper;
@@ -51,7 +51,7 @@ public class DesktopControllerTests : ContextualTests
         _config = Naps2Config.Stub();
         _operationFactory = Substitute.For<IOperationFactory>();
         _stillImage = new StillImage();
-        _updateChecker = Substitute.For<IUpdateChecker>();
+        _openScanUpdater = Substitute.For<IOpenScanUpdater>();
         _notify = Substitute.For<INotify>();
         _imageClipboard = new ImageClipboard();
         _exportHelper = Substitute.For<IExportController>();
@@ -74,7 +74,9 @@ public class DesktopControllerTests : ContextualTests
             _config,
             _operationFactory,
             _stillImage,
-            _updateChecker,
+            _openScanUpdater,
+            new OpenScanLaunchCheck(_config, _openScanUpdater, _notify,
+                new Lazy<IDesktopSubFormController>(() => Substitute.For<IDesktopSubFormController>())),
             _notify,
             _imageClipboard,
             new ImageListActions(_imageList, _operationFactory, _operationProgress,
@@ -170,103 +172,30 @@ public class DesktopControllerTests : ContextualTests
         _notify.ReceivedCallsCount(0);
     }
 
-    [Fact(Skip = "flaky")]
-    public async Task Initialize_WithUpdateChecksDisabled_DoesntCheckForUpdate()
+    [Fact]
+    public void Cleanup_WithScheduledApply_LaunchesApply()
     {
-        await _desktopController.Initialize();
-        await Task.Delay(500);
+        _openScanUpdater.ApplyScheduled.Returns(true);
 
-        Assert.False(_config.Get(c => c.HasCheckedForUpdates));
-        Assert.Null(_config.Get(c => c.LastUpdateCheckDate));
-        _updateChecker.ReceivedCallsCount(0);
+        _desktopController.Cleanup();
+
+        _openScanUpdater.Received(1).LaunchScheduledApply();
     }
 
-    [Fact(Skip = "flaky")]
-    public async Task Initialize_WithNoUpdate_DoesntPromptToUpdate()
+    [Fact]
+    public void Cleanup_NotCalled_NoLaunch()
     {
-        _config.User.Set(c => c.CheckForUpdates, true);
+        _openScanUpdater.ApplyScheduled.Returns(true);
 
-        await _desktopController.Initialize();
-        await Task.Delay(500);
-
-        Assert.True(_config.Get(c => c.HasCheckedForUpdates));
-        DateAsserts.Recent(TimeSpan.FromMilliseconds(1000), _config.Get(c => c.LastUpdateCheckDate));
-        _ = _updateChecker.Received().CheckForUpdates();
-        _updateChecker.ReceivedCallsCount(1);
-        _notify.ReceivedCallsCount(0);
+        _openScanUpdater.DidNotReceive().LaunchScheduledApply();
     }
 
-    [Fact(Skip = "flaky")]
-    public async Task Initialize_WithUpdate_NotifiesOfUpdate()
+    [Fact]
+    public void Cleanup_WithoutScheduledApply_DoesntLaunch()
     {
-        _config.User.Set(c => c.CheckForUpdates, true);
-        var mockUpdateInfo =
-            new UpdateInfo("10.0.0", "https://www.example.com", Array.Empty<byte>(), Array.Empty<byte>());
-        _updateChecker.CheckForUpdates().Returns(Task.FromResult(mockUpdateInfo));
+        _desktopController.Cleanup();
 
-        await _desktopController.Initialize();
-        await Task.Delay(500);
-
-        Assert.True(_config.Get(c => c.HasCheckedForUpdates));
-        DateAsserts.Recent(TimeSpan.FromMilliseconds(1000), _config.Get(c => c.LastUpdateCheckDate));
-        _ = _updateChecker.Received().CheckForUpdates();
-        _notify.UpdateAvailable(_updateChecker, mockUpdateInfo);
-        _updateChecker.ReceivedCallsCount(1);
-        _notify.ReceivedCallsCount(1);
-    }
-
-    [Fact(Skip = "flaky")]
-    public async Task Initialize_WithNoUpdatePrompt_DoesntCheckForUpdate()
-    {
-        _config.AppDefault.Set(c => c.NoUpdatePrompt, true);
-        _config.User.Set(c => c.CheckForUpdates, true);
-
-        await _desktopController.Initialize();
-        await Task.Delay(500);
-
-        Assert.False(_config.Get(c => c.HasCheckedForUpdates));
-        Assert.Null(_config.Get(c => c.LastUpdateCheckDate));
-        _updateChecker.ReceivedCallsCount(0);
-        _notify.ReceivedCallsCount(0);
-    }
-
-    [Fact(Skip = "flaky")]
-    public async Task Initialize_WithRecentUpdateCheck_DoesntCheckForUpdate()
-    {
-        var updateCheckDate = DateTime.Now - TimeSpan.FromDays(6);
-        _config.User.Set(c => c.CheckForUpdates, true);
-        _config.User.Set(c => c.HasCheckedForUpdates, true);
-        _config.User.Set(c => c.LastUpdateCheckDate, updateCheckDate);
-
-        await _desktopController.Initialize();
-        await Task.Delay(500);
-
-        Assert.True(_config.Get(c => c.HasCheckedForUpdates));
-        Assert.Equal(updateCheckDate, _config.Get(c => c.LastUpdateCheckDate));
-        _updateChecker.ReceivedCallsCount(0);
-        _notify.ReceivedCallsCount(0);
-    }
-
-    [Fact(Skip = "flaky")]
-    public async Task Initialize_WithOldUpdateCheck_NotifiesOfUpdate()
-    {
-        var updateCheckDate = DateTime.Now - TimeSpan.FromDays(8);
-        _config.User.Set(c => c.CheckForUpdates, true);
-        _config.User.Set(c => c.HasCheckedForUpdates, true);
-        _config.User.Set(c => c.LastUpdateCheckDate, updateCheckDate);
-        var mockUpdateInfo =
-            new UpdateInfo("10.0.0", "https://www.example.com", Array.Empty<byte>(), Array.Empty<byte>());
-        _updateChecker.CheckForUpdates().Returns(Task.FromResult(mockUpdateInfo));
-
-        await _desktopController.Initialize();
-        await Task.Delay(500);
-
-        Assert.True(_config.Get(c => c.HasCheckedForUpdates));
-        DateAsserts.Recent(TimeSpan.FromMilliseconds(1000), _config.Get(c => c.LastUpdateCheckDate));
-        _ = _updateChecker.Received().CheckForUpdates();
-        _notify.Received().UpdateAvailable(_updateChecker, mockUpdateInfo);
-        _updateChecker.ReceivedCallsCount(1);
-        _notify.ReceivedCallsCount(1);
+        _openScanUpdater.DidNotReceive().LaunchScheduledApply();
     }
 
     [Fact]

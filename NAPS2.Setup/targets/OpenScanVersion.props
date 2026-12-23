@@ -1,0 +1,7 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <!-- The OpenScan release version (independent of NAPS2's Version). Bump it before running
+         tools/Release-OpenScan.ps1; releases are tagged v$(OpenScanVersion). -->
+    <PropertyGroup>
+        <OpenScanVersion>1.0.1</OpenScanVersion>
+    </PropertyGroup>
+</Project>

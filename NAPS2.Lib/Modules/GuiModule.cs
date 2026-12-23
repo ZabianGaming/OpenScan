@@ -8,6 +8,7 @@ using NAPS2.Pdf;
 using NAPS2.Scan;
 using NAPS2.Scan.Batch;
 using NAPS2.Update;
+using NAPS2.Update.OpenScan;
 
 namespace NAPS2.Modules;
 
@@ -30,6 +31,8 @@ public class GuiModule : Module
         builder.RegisterType<Notify>().As<ISaveNotify>();
         builder.RegisterType<DesktopController>().AsSelf().SingleInstance();
         builder.RegisterType<UpdateChecker>().As<IUpdateChecker>();
+        builder.Register(_ => new OpenScanUpdater()).As<IOpenScanUpdater>().SingleInstance();
+        builder.RegisterType<OpenScanLaunchCheck>().AsSelf();
         builder.RegisterType<ExportController>().As<IExportController>();
         builder.RegisterType<DesktopScanController>().As<IDesktopScanController>().SingleInstance();
         builder.RegisterType<DesktopSubFormController>().As<IDesktopSubFormController>().SingleInstance();

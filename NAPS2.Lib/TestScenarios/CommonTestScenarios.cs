@@ -314,8 +314,10 @@ internal class CommonTestScenarios : TestScenarioProvider
             n => n.ImagesSaved(4, @"C:\Users\Example\Pictures\scan_1.jpg"), variant: true);
         Notify("donate", [K(UiStrings.DonatePrompt)], n => n.DonatePrompt());
         Notify("review", [K(UiStrings.ReviewPrompt), K(UiStrings.LeaveAReview)], n => n.ReviewPrompt());
-        Notify("update", [K(UiStrings.UpdateAvailable), K(UiStrings.Install)],
-            n => n.UpdateAvailable(Get<IUpdateChecker>(), new UpdateInfo("NAPS2 8.3.0", "", [], [])));
+        Notify("update", [],
+            n => n.OpenScanUpdateAvailable(new NAPS2.Update.OpenScan.OpenScanUpdate("1.1.0", "",
+                new NAPS2.Update.OpenScan.OpenScanManifest("1.1.0", "win-x64", []),
+                new NAPS2.Update.OpenScan.UpdatePlan([], [], []), [], 0), () => { }));
         Notify("pages-reordered", [K(UiStrings.PagesReordered)], n => n.PagesReordered());
         Add("notify-progress", async () =>
         {
@@ -336,20 +338,18 @@ internal class CommonTestScenarios : TestScenarioProvider
 
     private void DefineForms()
     {
-        Add("about-checking", () => ShowForm<AboutForm>(
-                [K(UiStrings.EnableDebugLogging), K(UiStrings.CheckingForUpdates)]),
+        Add("about", () => ShowForm<AboutForm>([K(UiStrings.EnableDebugLogging)]));
+        Add("updates-dev-build", () => ShowForm<UpdatesForm>([]));
+        Add("updates-up-to-date", () => ShowForm<UpdatesForm>([]),
+            setup => setup.FakeOpenScanReleaseInstall = true, variant: true);
+        Add("updates-available", () => ShowForm<UpdatesForm>([]),
             setup =>
             {
-                setup.Config(c => c.CheckForUpdates, true);
-                setup.FakeUpdateCheckNeverCompletes = true;
-            });
-        Add("about-no-updates", () => ShowForm<AboutForm>([K(UiStrings.NoUpdates)]),
-            setup => setup.Config(c => c.CheckForUpdates, true), variant: true);
-        Add("about-update", () => ShowForm<AboutForm>([K(UiStrings.Install)]),
-            setup =>
-            {
-                setup.Config(c => c.CheckForUpdates, true);
-                setup.FakeUpdate = new UpdateInfo("NAPS2 8.3.0", "", [], []);
+                setup.FakeOpenScanReleaseInstall = true;
+                var manifest = new NAPS2.Update.OpenScan.OpenScanManifest("1.1.0", "win-x64", []);
+                setup.FakeOpenScanUpdate = new NAPS2.Update.OpenScan.OpenScanUpdate("1.1.0",
+                    "- Added Check for updates" + Environment.NewLine + "- Faster startup", manifest,
+                    new NAPS2.Update.OpenScan.UpdatePlan([], [], []), [], 4_400_000);
             });
         Add("settings", () => ShowForm<CombinedSettingsForm>([K(UiStrings.KeepSession)]));
         Add("toolbar-settings", () => ShowForm<CombinedSettingsForm>(
