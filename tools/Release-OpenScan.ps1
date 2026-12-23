@@ -184,6 +184,10 @@ if ($DryRun) {
     exit 0
 }
 
+if ($previous.Count -gt 0) {
+    $Notes = ($Notes.TrimEnd() + "`n`n**New install?** This release's zip contains only changed files. Download " +
+        "openscan-files.zip from the first release (v1.0.0), extract it, and run OpenScan.exe; it updates itself.").TrimStart()
+}
 $notesFile = Join-Path $work "notes.md"
 [IO.File]::WriteAllText($notesFile, $Notes, (New-Object Text.UTF8Encoding $false))
 Invoke-Checked "gh" @("release", "create", $tag, $zipPath, $manifestPath, "--repo", $Repo, "--target", $commit,

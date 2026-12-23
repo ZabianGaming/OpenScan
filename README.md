@@ -12,7 +12,7 @@ Use `win-arm64` on ARM64 Windows. Double-click `OpenScan.exe` in the repository 
 
 ## Install
 
-1. Open [Releases](https://github.com/ZabianGaming/OpenScan/releases) and download `openscan-files.zip` from **OpenScan 1.0.0**.
+1. Download [openscan-files.zip from OpenScan 1.0.0](https://github.com/ZabianGaming/OpenScan/releases/download/v1.0.0/openscan-files.zip). Later releases contain only changed files, so new installs always start from 1.0.0 and update in the app.
 2. Unzip it into a folder of your choice, such as `Documents\OpenScan`.
 3. Run `OpenScan.exe` in that folder.
 
