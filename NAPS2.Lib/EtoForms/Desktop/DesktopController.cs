@@ -194,6 +194,17 @@ public class DesktopController
 
     public bool PrepareForClosing(bool userClosing)
     {
+        var canClose = PrepareForClosingCore(userClosing);
+        if (!canClose && _openScanUpdater.ApplyScheduled)
+        {
+            // The user kept OpenScan open (e.g. unsaved pages), so don't apply the update on a later exit.
+            _openScanUpdater.CancelScheduledApply();
+        }
+        return canClose;
+    }
+
+    private bool PrepareForClosingCore(bool userClosing)
+    {
         if (_suspended || _closed) return true;
 
         if (_operationProgress.ActiveOperations.Any())

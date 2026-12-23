@@ -71,10 +71,47 @@ if (-not $DryRun) {
     if ((Invoke-Quiet "gh" @("release", "view", $tag, "--repo", $Repo)) -eq 0) { throw "Release $tag already exists. Bump OpenScanVersion first." }
 }
 
-# --- Publish into an install-shaped staging folder ---
+# --- Previous manifest (resolved before building so a GitHub problem fails fast) ---
 $work = Join-Path $repoRoot ".openscan-release\$version"
-$stage = Join-Path $work "stage"
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+New-Item -ItemType Directory -Force $work | Out-Null
+$previous = @{}
+$prevPath = $null
+if ($PreviousManifest) {
+    if (-not (Test-Path $PreviousManifest)) { throw "Previous manifest not found: $PreviousManifest" }
+    $prevPath = $PreviousManifest
+} else {
+    # Tell "no releases yet" apart from an auth/network error: only the former may produce a full release.
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $count = & gh release list --repo $Repo --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length 2>&1
+        $listExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $saved
+    }
+    if ($listExit -ne 0) { throw "Couldn't list releases for ${Repo}: $count" }
+    if ("$count".Trim() -ne "0") {
+        $prevDir = Join-Path $work "previous"
+        New-Item -ItemType Directory -Force $prevDir | Out-Null
+        $downloadExit = Invoke-Quiet "gh" @("release", "download", "--repo", $Repo, "--pattern", "openscan-manifest.json",
+            "--dir", $prevDir)
+        $prevPath = Join-Path $prevDir "openscan-manifest.json"
+        if ($downloadExit -ne 0 -or -not (Test-Path $prevPath)) {
+            throw "Couldn't download openscan-manifest.json from the latest release of $Repo."
+        }
+    }
+}
+if ($prevPath) {
+    $prev = Get-Content -Raw $prevPath | ConvertFrom-Json
+    Write-Host "Comparing with previous release $($prev.version)"
+    foreach ($f in $prev.files) { $previous[$f.path.ToLowerInvariant()] = $f }
+} else {
+    Write-Host "No previous release; this release contains every file."
+}
+
+# --- Publish into an install-shaped staging folder ---
+$stage = Join-Path $work "stage"
 New-Item -ItemType Directory -Force $stage | Out-Null
 
 $dotnet = Get-Dotnet
@@ -84,25 +121,6 @@ $launcherOut = Join-Path $work "launcher"
 Invoke-Checked $dotnet @("publish", (Join-Path $repoRoot "OpenScan.Launcher"), "-c", "Release", "-o", $launcherOut)
 Copy-Item (Join-Path $launcherOut "OpenScan.exe") (Join-Path $stage "OpenScan.exe")
 [IO.File]::WriteAllText((Join-Path $stage ".openscan-launch-target"), "app\NAPS2.exe")
-
-# --- Previous manifest ---
-$previous = @{}
-if ($PreviousManifest) {
-    $prevPath = $PreviousManifest
-} else {
-    $prevDir = Join-Path $work "previous"
-    New-Item -ItemType Directory -Force $prevDir | Out-Null
-    Invoke-Quiet "gh" @("release", "download", "--repo", $Repo, "--pattern", "openscan-manifest.json",
-        "--dir", $prevDir) | Out-Null
-    $prevPath = Join-Path $prevDir "openscan-manifest.json"
-}
-if (Test-Path $prevPath) {
-    $prev = Get-Content -Raw $prevPath | ConvertFrom-Json
-    Write-Host "Comparing with previous release $($prev.version)"
-    foreach ($f in $prev.files) { $previous[$f.path.ToLowerInvariant()] = $f }
-} else {
-    Write-Host "No previous release; this release contains every file."
-}
 
 # --- Hash and assign release tags ---
 $stageFull = (Resolve-Path $stage).Path.TrimEnd('\') + '\'

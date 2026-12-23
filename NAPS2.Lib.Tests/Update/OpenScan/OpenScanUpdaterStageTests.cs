@@ -115,6 +115,36 @@ public class OpenScanUpdaterStageTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyScheduled_FalseOncePendingRemoved()
+    {
+        var a = "a"u8.ToArray();
+        var update = Update(Zip(("app/a.dll", a)), [new ManifestFile("app/a.dll", Sha(a), 1, "v1.1.0")]);
+        var updater = Updater(_mock, _root);
+        await updater.Stage(update, null, CancellationToken.None);
+        updater.ScheduleApplyOnExit();
+        Assert.True(updater.ApplyScheduled);
+
+        File.Delete(PendingPath);
+
+        Assert.False(updater.ApplyScheduled);
+    }
+
+    [Fact]
+    public async Task CancelScheduledApply_ClearsFlagAndPending()
+    {
+        var a = "a"u8.ToArray();
+        var update = Update(Zip(("app/a.dll", a)), [new ManifestFile("app/a.dll", Sha(a), 1, "v1.1.0")]);
+        var updater = Updater(_mock, _root);
+        await updater.Stage(update, null, CancellationToken.None);
+        updater.ScheduleApplyOnExit();
+
+        updater.CancelScheduledApply();
+
+        Assert.False(updater.ApplyScheduled);
+        Assert.False(File.Exists(PendingPath));
+    }
+
+    [Fact]
     public void PendingUpdateFile_RoundTrips()
     {
         var path = Path.Combine(_root, "pending.txt");

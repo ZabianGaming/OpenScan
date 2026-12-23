@@ -14,16 +14,31 @@ public static class UpdateApplier
     {
         NoPendingUpdate,
         Applied,
-        RolledBack
+        RolledBack,
+        AppRunning
     }
 
     private const string LauncherName = "OpenScan.exe";
     private const string OldLauncherName = "OpenScan.exe.old";
 
-    public static ApplyResult Apply(string root, TimeSpan lockRetry)
+    public static ApplyResult Apply(string root, TimeSpan lockRetry, Func<bool>? isAppRunning = null)
     {
         var pendingPath = Path.Combine(root, PendingUpdateFile.RelativePath);
         if (!File.Exists(pendingPath)) return ApplyResult.NoPendingUpdate;
+
+        // Windows lets loaded DLLs be renamed, so a still-running OpenScan wouldn't block the swap; it would just
+        // break that instance. Wait for every OpenScan process from this install to exit, else change nothing.
+        var appRunning = isAppRunning ?? (() => IsAppRunning(root));
+        var waited = Stopwatch.StartNew();
+        while (appRunning())
+        {
+            if (waited.Elapsed >= lockRetry)
+            {
+                CleanUp(root);
+                return ApplyResult.AppRunning;
+            }
+            Thread.Sleep(200);
+        }
 
         var stagingDir = Path.Combine(root, "updates", "staging");
         var backupDir = Path.Combine(root, "updates", "backup");
@@ -64,8 +79,9 @@ public static class UpdateApplier
                 }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception)
         {
+            // Any failure (IO, access, or e.g. NotSupportedException for a bad path on net462) rolls back.
             // Undo in reverse order: remove newly placed files, then restore what they replaced.
             while (undo.Count > 0)
             {
@@ -74,7 +90,7 @@ public static class UpdateApplier
                 {
                     Retry(step, lockRetry);
                 }
-                catch (Exception undoEx) when (undoEx is IOException or UnauthorizedAccessException)
+                catch (Exception)
                 {
                     // Best effort; keep restoring the remaining files.
                 }
@@ -151,7 +167,45 @@ public static class UpdateApplier
                 // Leftovers are harmless; the next staging run clears them.
             }
         }
-        var pending = Path.Combine(root, PendingUpdateFile.RelativePath);
-        if (File.Exists(pending)) File.Delete(pending);
+        try
+        {
+            var pending = Path.Combine(root, PendingUpdateFile.RelativePath);
+            if (File.Exists(pending))
+            {
+                File.SetAttributes(pending, FileAttributes.Normal);
+                File.Delete(pending);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A leftover pending file is harmless: the app only schedules an apply after staging a new one.
+        }
+    }
+
+    /// <summary>True if any executable from rootpp (the app or its workers) is running.</summary>
+    private static bool IsAppRunning(string root)
+    {
+        var appDir = Path.GetFullPath(Path.Combine(root, "app")).TrimEnd('\\') + "\\";
+        if (!Directory.Exists(appDir)) return false;
+        foreach (var name in Directory.GetFiles(appDir, "*.exe", SearchOption.AllDirectories)
+                     .Select(Path.GetFileNameWithoutExtension).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var process in Process.GetProcessesByName(name))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        var path = process.MainModule?.FileName;
+                        if (path != null && path.StartsWith(appDir, StringComparison.OrdinalIgnoreCase)) return true;
+                    }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                    {
+                        // Exited, or not ours to inspect.
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

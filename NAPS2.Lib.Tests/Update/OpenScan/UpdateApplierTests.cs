@@ -97,6 +97,34 @@ public class UpdateApplierTests : IDisposable
     }
 
     [Fact]
+    public void Apply_AppStillRunning_ChangesNothing()
+    {
+        Put("app/a.dll", "old a");
+        Stage("app/a.dll", "new a");
+        Pending(["app/a.dll"]);
+
+        var result = UpdateApplier.Apply(_root, TimeSpan.FromMilliseconds(200), isAppRunning: () => true);
+
+        Assert.Equal(UpdateApplier.ApplyResult.AppRunning, result);
+        Assert.Equal("old a", File.ReadAllText(P("app/a.dll")));
+        AssertCleaned();
+    }
+
+    [Fact]
+    public void Apply_PendingNotDeletable_StillApplied()
+    {
+        Put("app/a.dll", "old a");
+        Stage("app/a.dll", "new a");
+        Pending(["app/a.dll"]);
+        // Readable but not deletable while this handle is open.
+        using (new FileStream(P(PendingUpdateFile.RelativePath), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(UpdateApplier.ApplyResult.Applied, UpdateApplier.Apply(_root, TimeSpan.FromMilliseconds(200)));
+        }
+        Assert.Equal("new a", File.ReadAllText(P("app/a.dll")));
+    }
+
+    [Fact]
     public void Apply_NoPending_ReturnsNoPendingUpdate()
     {
         Assert.Equal(UpdateApplier.ApplyResult.NoPendingUpdate, UpdateApplier.Apply(_root, TimeSpan.FromSeconds(1)));

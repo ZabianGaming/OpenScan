@@ -57,9 +57,24 @@ internal static class Program
             }
         }
 
-        if (UpdateApplier.Apply(root, TimeSpan.FromSeconds(10)) == UpdateApplier.ApplyResult.RolledBack)
+        UpdateApplier.ApplyResult result;
+        try
+        {
+            result = UpdateApplier.Apply(root, TimeSpan.FromSeconds(10));
+        }
+        catch (Exception)
+        {
+            result = UpdateApplier.ApplyResult.RolledBack;
+        }
+        if (result == UpdateApplier.ApplyResult.RolledBack)
         {
             MessageBox.Show("Update failed. OpenScan was restored to the previous version.",
+                "OpenScan", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        else if (result == UpdateApplier.ApplyResult.AppRunning)
+        {
+            MessageBox.Show("OpenScan couldn't update because another OpenScan window is still open. " +
+                            "Close all OpenScan windows, then use Tools → Check for updates again.",
                 "OpenScan", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

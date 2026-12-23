@@ -26,6 +26,9 @@ public interface IOpenScanUpdater
 
     bool ApplyScheduled { get; }
 
+    /// <summary>Undoes ScheduleApplyOnExit (e.g. the user cancelled closing) and discards the staged update.</summary>
+    void CancelScheduledApply();
+
     /// <summary>Starts "OpenScan.exe --apply-update &lt;pid&gt;". Called from DesktopController.Cleanup.</summary>
     void LaunchScheduledApply();
 }
@@ -184,9 +187,18 @@ public class OpenScanUpdater : IOpenScanUpdater
         public void Report(long value) => report(value);
     }
 
-    public void ScheduleApplyOnExit() => ApplyScheduled = File.Exists(PendingPath);
+    private bool _applyScheduled;
 
-    public bool ApplyScheduled { get; private set; }
+    public void ScheduleApplyOnExit() => _applyScheduled = File.Exists(PendingPath);
+
+    // Re-checks the pending file so a later cancelled/failed re-stage never launches an empty apply.
+    public bool ApplyScheduled => _applyScheduled && File.Exists(PendingPath);
+
+    public void CancelScheduledApply()
+    {
+        _applyScheduled = false;
+        CleanStaging();
+    }
 
     public void LaunchScheduledApply()
     {

@@ -24,6 +24,8 @@ internal class FakeOpenScanUpdater(TestScenarioSetup setup) : IOpenScanUpdater
 
     public bool ApplyScheduled { get; private set; }
 
+    public void CancelScheduledApply() => ApplyScheduled = false;
+
     public void LaunchScheduledApply()
     {
     }
