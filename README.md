@@ -24,7 +24,7 @@ OpenScan checks for updates when it starts and shows a notice when one is ready.
 2. Preview: `.\tools\Release-OpenScan.ps1 -DryRun`. It builds the app and lists the files that changed since the latest release.
 3. Publish: `.\tools\Release-OpenScan.ps1 -Notes "What changed"`. This needs the .NET 11 SDK and a signed-in `gh` CLI.
 
-Each release has `openscan-manifest.json`, which lists every file and the release that holds it, plus `openscan-files.zip`, which holds only the files that are new or changed. The first release contains every file. Builds are deterministic, so files whose source didn't change are not uploaded again.
+Each release has `openscan-manifest.json`, which lists every file and the release that holds it, plus `openscan-files.zip`, which holds only the files that are new or changed. The first release contains every file. Release builds leave out the commit ID and debug symbols, so a file is uploaded again only when its code changes. The script stops if any file still carries a commit ID.
 
 ## NAPS2 - Not Another PDF Scanner
 
